@@ -1108,13 +1108,18 @@ function avgDays(rg) {
   const s = first > rg.start ? first : rg.start, e = today() < rg.end ? today() : rg.end;
   return first && s <= e ? daysBetween(s, e) + 1 : 0;
 }
+/* incTop: gelirin ana kategoriye göre dağılımı (maaş, diğer gelir…); aynı para birimli transferde fazla gelen kısım GAIN'de. */
+const GAIN = '__gain';
 function stats(start, end) {
-  const D = disp(); let exp = 0, inc = 0; const byCat = {}, byTop = {}; const native = { IQD: 0, USD: 0 };
+  const D = disp(); let exp = 0, inc = 0; const byCat = {}, byTop = {}, incTop = {}; const native = { IQD: 0, USD: 0 };
   for (const t of db.tx) {
     if (t.date < start || t.date > end) continue;
     const a = acc(t.accountId); if (!a) continue;
     const gain = txIncome(t), cost = txCost(t);
-    if (gain) inc += conv(gain, a.currency, D, rateAt(t.date));
+    if (gain) {
+      const v = conv(gain, a.currency, D, rateAt(t.date)), k = t.type !== 'income' ? GAIN : t.categoryId && cat(t.categoryId) ? topOf(t.categoryId) : '';
+      inc += v; incTop[k] = (incTop[k] || 0) + v;
+    }
     if (cost) {
       const cc = txCur(t), v = conv(cost, cc, D, rateAt(t.date));
       exp += v; native[cc] += cost;
@@ -1124,7 +1129,7 @@ function stats(start, end) {
       byTop[top] = (byTop[top] || 0) + v;
     }
   }
-  return { exp, inc, byCat, byTop, native };
+  return { exp, inc, byCat, byTop, incTop, native };
 }
 
 /* Önceki dönemle karşılaştırma. Dönem sürüyorsa adil olsun diye geçen dönemin aynı gün sayısıyla karşılaştırılır
@@ -1204,10 +1209,10 @@ function vOzet() {
 
   const cats = Object.entries(st.byTop).sort((a, b) => b[1] - a[1]);
   const max = cats.length ? cats[0][1] : 1;
-  const barRow = (id, name, v, col, sub) => `<div class="bar-row ${sub ? 'sub' : ''}" data-action="drill" data-cat="${esc(id)}" title="İşlemleri gör">
+  const barRow = (id, name, v, col, sub, mx = max, tot = st.exp) => `<div class="bar-row ${sub ? 'sub' : ''}" data-action="drill" data-cat="${esc(id)}" title="İşlemleri gör">
       <div class="bar-lbl">${sub ? '<span class="dot" style="background:transparent"></span>' : `<span class="dot" style="background:${col}"></span>`}${esc(name)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${col}"></div></div>
-      <div class="bar-val num">${fmt(v, D)}<small>${Math.round(v / st.exp * 100)}%</small></div></div>`;
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / mx * 100)}%;background:${col}"></div></div>
+      <div class="bar-val num">${fmt(v, D)}<small>${Math.round(v / tot * 100)}%</small></div></div>`;
   const bars = cats.map(([id, v]) => {
     const c = cat(id), col = c ? c.color : id === FEE ? '#64748b' : '#999';
     let html = barRow(id, c ? c.name : id === FEE ? 'Transfer ücretleri' : 'Kategorisiz', v, col, false);
@@ -1217,6 +1222,13 @@ function vOzet() {
       html += subs.sort((a, b) => b[2] - a[2]).map(([sid, n, sv, sc]) => barRow(sid, n, sv, sc, true)).join('');
     }
     return html;
+  }).join('');
+
+  // Gelir dağılımı (ör. bu ay ne kadar maaş geldi); satıra dokununca o dönemin o kategorideki işlemleri açılır.
+  const incs = Object.entries(st.incTop).sort((a, b) => b[1] - a[1]), imax = incs.length ? incs[0][1] : 1;
+  const incBars = incs.map(([id, v]) => {
+    const c = cat(id);
+    return barRow(c ? id : id === GAIN ? '__transfer' : '__none', c ? c.name : id === GAIN ? 'Transfer farkı' : 'Kategorisiz', v, c ? c.color : '#999', false, imax, st.inc);
   }).join('');
 
   const N = ui.period === 'week' ? 8 : 6, cols = [];
@@ -1304,6 +1316,7 @@ function vOzet() {
     ${ins.length ? `<h3>Önceki ${ui.period === 'week' ? 'hafta' : ui.period === 'year' ? 'yıl' : 'ay'} ile karşılaştırma</h3>${insightsHtml(ins)}` : ''}
     <h3>Kategoriye göre harcama</h3>
     ${bars || '<div class="empty">Bu dönemde harcama yok.</div>'}
+    ${incBars ? `<h3>Kategoriye göre gelir</h3>${incBars}` : ''}
     <h3>${ui.period === 'year' ? `${esc(rg.label)} — aylara göre harcama` : `Son ${N} ${ui.period === 'week' ? 'hafta' : 'ay'} — harcama`}</h3>
     <div class="trend">${trend}</div>
   </div>
