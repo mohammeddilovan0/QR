@@ -1202,6 +1202,7 @@ function vOzet() {
   // Net servet: hesaplar + alacaklar − borçlar. Borç verilen para hâlâ sizindir, harcanmış sayılmaz.
   const inv = db.tx.some(isInvTx) ? invTotal(D) : 0;
   const dt = debtTotals(), total = accTotal + dt.lent - dt.owed + inv, hasDebt = dt.lent || dt.owed || inv;
+  const pl = invPL();
   const rg = range(ui.period, ui.anchor);
   const st = stats(rg.start, rg.end);
   const t = today();
@@ -1273,6 +1274,7 @@ function vOzet() {
     <div class="muted" style="font-size:13px">Net servet (${D})</div>
     <div class="big num ${total < 0 ? 'exp' : ''}">${fmtH(total, D)}</div>
     ${hasDebt ? `<div class="networth tap" data-action="nav" data-tab="borclar"><span class="muted">Hesaplar <b class="num">${fmt(accTotal, D)}</b></span>${dt.lent ? `<span class="muted">Alacak <b class="num inc">+${fmt(dt.lent, D)}</b></span>` : ''}${dt.owed ? `<span class="muted">Borç <b class="num exp">−${fmt(dt.owed, D)}</b></span>` : ''}${inv ? `<span class="muted tap" data-action="tab" data-tab="yatirim">Yatırım <b class="num">${fmt(inv, D)}</b></span>` : ''}</div>` : ''}
+    ${pl ? `<div class="networth tap" data-action="tab" data-tab="yatirim"><span class="muted">Yatırım kâr/zarar <small>(alıştan beri)</small> <b class="num ${pl.upl < 0 ? 'exp' : pl.upl > 0 ? 'inc' : ''}">${fmt(conv(pl.upl, 'USD', D, r), D, true)} (${pl.upl > 0 ? '+' : pl.upl < 0 ? '−' : ''}${fmtNum(Math.abs(pl.upl / pl.cost * 100), 1)}%)</b> ›</span></div>` : ''}
     <div class="muted" style="font-size:12px;margin-bottom:12px">${esc(nowRateNote())}</div>
     ${db.accounts.length ? `<div class="accs" data-reorder-box>${accParents().map((a, _, all) => {
       const grip = all.length > 1 ? GRIP : '';
@@ -1309,7 +1311,7 @@ function vOzet() {
     <div class="kpis">
       <div class="kpi"><div class="l">Harcama</div><div class="v num">${fmtH(st.exp, D)}</div></div>
       <div class="kpi"><div class="l">Gelir</div><div class="v num inc">${fmtH(st.inc, D)}</div></div>
-      <div class="kpi"><div class="l">Net</div><div class="v num ${st.inc - st.exp < 0 ? 'exp' : 'inc'}">${fmtH(st.inc - st.exp, D, true)}</div></div>
+      <div class="kpi"><div class="l">${st.inc - st.exp < 0 ? 'Kayıp' : 'Kazanç'} <span class="muted" style="font-weight:400">(gelir − harcama)</span></div><div class="v num ${st.inc - st.exp < 0 ? 'exp' : 'inc'}">${fmtH(st.inc - st.exp, D, true)}</div></div>
       <div class="kpi"><div class="l">Günlük ortalama harcama</div><div class="v num">${fmtH(avg, D)}</div></div>
     </div>
     ${nativeLine}
@@ -3721,6 +3723,14 @@ function okxAutoLink() {
 }
 /* Net servete giren yatırım değeri (seçili para biriminde). */
 const invTotal = D => conv(portfolio().reduce((s, h) => s + h.value, 0), 'USD', D, nowRate());
+/* Yatırımların şu anki kâr/zararı (alıştan beri, dolar): OKX'tekiler OKX'in ortalama maliyetinden, elle girilenler kendi
+   alışlarından. Maliyeti bilinmeyen varlık hesaba katılmaz; hiç yoksa null. */
+function invPL() {
+  let upl = 0, cost = 0;
+  if (okxCred()) for (const a of okxAssets()) if (a.cost > 0) { upl += a.upl || 0; cost += a.cost; }
+  if (db.tx.some(isInvTx)) for (const h of portfolio()) if (h.qty > 0 && h.cost > 0) { upl += h.value - h.cost; cost += h.cost; }
+  return cost > 0 ? { upl, cost } : null;
+}
 
 function vInv() {
   ui.lastMkt = 'yatirim';
