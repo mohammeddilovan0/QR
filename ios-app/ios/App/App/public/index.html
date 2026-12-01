@@ -614,7 +614,7 @@ table.fuel .r{text-align:right}
       <div class="hint" id="feeHint"></div>
     </div>
     <div class="hint" id="trHint" style="min-height:0"></div>
-    <label id="forMonthWrap">Hangi ayın? <span class="muted">(ör. Kasım maaşı — isteğe bağlı)</span><input type="month" name="forMonth"></label>
+    <label id="forMonthWrap">Hangi ayın? <span class="muted">(ör. Kasım maaşı — seçersen Özet'te o aya sayılır)</span><input type="month" name="forMonth"></label>
     <div class="ktimes"><label>Tarih<input type="date" name="date" required></label><label>Saat<input type="time" name="time"></label></div>
     <label>Not<input name="note" maxlength="140" placeholder="İsteğe bağlı" autocomplete="off"></label>
     <button type="button" class="btn danger block" id="txDel" data-action="tx-del">İşlemi sil</button>
@@ -664,6 +664,14 @@ const pad = n => String(n).padStart(2, '0');
 /* Gelirin ait olduğu ay (t.forMonth, "2026-11") → "Kasım 2026". */
 const MONYEAR = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
 const forMonthLabel = m => { const s = MONYEAR.format(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)); return s[0].toLocaleUpperCase('tr') + s.slice(1); };
+/* Özet, rapor ve işlem filtresinde işlemin sayıldığı gün. "Hangi ayın?" seçilmiş gelir o aya sayılır (ör. 1 Aralık'ta gelen
+   Kasım maaşı Kasım'a): ay içinde geldiyse kendi günü, sonra geldiyse o ayın son günü, önce geldiyse ilk günü.
+   Hesap bakiyeleri ve hesap hareketleri gerçek tarihle kalır. */
+function txDay(t) {
+  const m = t.type === 'income' && t.forMonth;
+  if (!m || t.date.slice(0, 7) === m) return t.date;
+  return t.date > m ? ymd(new Date(+m.slice(0, 4), +m.slice(5, 7), 0)) : m + '-01';
+}
 /* İşlemin saati: elle yazılan (t.time) ya da eski kayıtlarda kayıt anı (ts) aynı güne düşüyorsa ondan. */
 function txHM(t) {
   if (t.time && /^\d\d:\d\d$/.test(t.time)) return t.time;
@@ -1113,7 +1121,8 @@ const GAIN = '__gain';
 function stats(start, end) {
   const D = disp(); let exp = 0, inc = 0; const byCat = {}, byTop = {}, incTop = {}; const native = { IQD: 0, USD: 0 };
   for (const t of db.tx) {
-    if (t.date < start || t.date > end) continue;
+    const day = txDay(t);
+    if (day < start || day > end) continue;
     const a = acc(t.accountId); if (!a) continue;
     const gain = txIncome(t), cost = txCost(t);
     if (gain) {
@@ -1424,7 +1433,7 @@ function reportHtml(kind, anchor) {
     return html;
   }).join('');
 
-  const txs = db.tx.filter(x => x.date >= rg.start && x.date <= rg.end)
+  const txs = db.tx.filter(x => txDay(x) >= rg.start && txDay(x) <= rg.end)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.ts || 0) - (b.ts || 0));
   const big = txs.filter(x => x.type === 'expense' && acc(x.accountId))
     .map(x => [x, conv(x.amount, acc(x.accountId).currency, D, rateAt(x.date))])
@@ -1538,8 +1547,7 @@ function renderTxList() {
     // Ana kategori seçiliyse alt kategorilerinin işlemleri de gelir.
     const fc = (t.type === 'transfer' || isDebtTx(t)) && t.fee > 0 ? feeCat() : '';
     if (f.cat && !['__transfer','__debt','__opening','__none','__inv'].includes(f.cat) && !catUnder(t.categoryId, f.cat) && !(fc && catUnder(fc, f.cat))) return false;
-    if (f.from && t.date < f.from) return false;
-    if (f.to && t.date > f.to) return false;
+    if ((f.from || f.to) && (d => (f.from && d < f.from) || (f.to && d > f.to))(txDay(t))) return false;
     if (q) {
       const c = cat(t.categoryId);
       const hay = `${t.note || ''} ${t.person || ''} ${catLabel(c)} ${accLabel(acc(t.accountId))} ${t.toAccountId ? accLabel(acc(t.toAccountId)) : ''} ${t.forMonth ? forMonthLabel(t.forMonth) : ''} ${t.asset || ''}`.toLocaleLowerCase('tr');
