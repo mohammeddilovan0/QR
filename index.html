@@ -193,6 +193,7 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .tx .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .a{font-weight:650;text-align:right;white-space:nowrap}
+.fixr .a{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.fixr .a small{font-size:11px;font-weight:500}.fixr .a .btn{margin-top:4px}
 .tx .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:transparent;font-size:13px;font-weight:800}
 .tx.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tx.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
@@ -1300,7 +1301,7 @@ function vOzet() {
           return `<div class="subline tap" data-action="acc-open" data-id="${a.id}" data-sel="${x.id}"><span>${x === a ? 'Ana hesap' : esc(x.name)}</span><span class="num ${xb < 0 ? 'exp' : ''}">${fmt(xb, x.currency)}</span></div>`;
         }).join('')}</div></div>`;
     }).join('')}</div>` : `<div class="empty">Henüz hesap yok. <button class="btn sm" data-action="tab" data-tab="hesaplar">Hesap ekle</button></div>`}
-  </div>` + remOzet() + goalOzet() + `
+  </div>` + remOzet() + fixOzet() + goalOzet() + `
 
   <div class="card">
     <div class="periodbar">
@@ -2887,15 +2888,16 @@ const ICON = {
   hatirlat: '<path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8 2.5 8h-17S6 15.5 6 9"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/>',
   hedefler: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
   kalk: '<circle cx="12" cy="4.5" r="2"/><path d="M12 8v6.5M12 14.5l-3 6M12 14.5l3 6M6.5 11l5.5-2.5 5.5 2.5"/>',
+  sabit: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const TABS = [['ozet', 'Özet'], ['islemler', 'İşlemler'], ['borclar', 'Borçlar'], ['piyasa', 'Piyasa'], ['daha', 'Daha fazla']];
 /* Her ekranın alt menüde hangi sekmeye ait olduğu. */
-const TAB_OF = { kisi: 'borclar', hesap: 'ozet', hatirlat: 'daha', hedefler: 'daha', kalk: 'daha', kur: 'piyasa', altin: 'piyasa', yatirim: 'piyasa', hesaplar: 'daha', kategoriler: 'daha', ayarlar: 'daha', silinenler: 'daha' };
+const TAB_OF = { kisi: 'borclar', hesap: 'ozet', hatirlat: 'daha', sabit: 'daha', hedefler: 'daha', kalk: 'daha', kur: 'piyasa', altin: 'piyasa', yatirim: 'piyasa', hesaplar: 'daha', kategoriler: 'daha', ayarlar: 'daha', silinenler: 'daha' };
 const TITLES = { ozet: 'Özet', islemler: 'İşlemler', borclar: 'Borç / Alacak', kur: 'Piyasa', altin: 'Piyasa', yatirim: 'Piyasa', daha: 'Daha fazla',
-  hesaplar: 'Hesaplar', kategoriler: 'Kategoriler', ayarlar: 'Ayarlar', silinenler: 'Silinenler', kalk: 'Ayağa kalk', hatirlat: 'Hatırlatıcılar', hedefler: 'Birikim hedefleri', kisi: 'Kişi' };
+  hesaplar: 'Hesaplar', kategoriler: 'Kategoriler', ayarlar: 'Ayarlar', silinenler: 'Silinenler', kalk: 'Ayağa kalk', hatirlat: 'Hatırlatıcılar', sabit: 'Sabit giderler', hedefler: 'Birikim hedefleri', kisi: 'Kişi' };
 const MORE = [
-  [['hatirlat', 'Hatırlatıcılar', '#ff9500'], ['hedefler', 'Birikim hedefleri', '#2e9e6b'], ['kalk', 'Ayağa kalk', '#30a46c']],
+  [['hatirlat', 'Hatırlatıcılar', '#ff9500'], ['sabit', 'Sabit giderler', '#e5484d'], ['hedefler', 'Birikim hedefleri', '#2e9e6b'], ['kalk', 'Ayağa kalk', '#30a46c']],
   [['hesaplar', 'Hesaplar', '#3b82c4'], ['kategoriler', 'Kategoriler', '#e8a33d']],
   [['silinenler', 'Silinenler', '#e5484d'], ['ayarlar', 'Ayarlar', '#8e8e93']],
 ];
@@ -2907,7 +2909,7 @@ function drawNav() {
   $('#navL').innerHTML = sub ? '<button class="nav-txt" data-action="tab" data-tab="daha"><span class="chev">‹</span>Daha fazla</button>'
     : t === 'kisi' ? '<button class="nav-txt" data-action="tab" data-tab="borclar"><span class="chev">‹</span>Borçlar</button>'
     : t === 'hesap' ? `<button class="nav-txt" data-action="tab" data-tab="${ui.accBack || 'ozet'}"><span class="chev">‹</span>${esc(TITLES[ui.accBack || 'ozet'])}</button>` : '';
-  const add = { hesaplar: 'new-acc', kategoriler: 'new-cat', borclar: 'new-debt', kisi: 'person-new', kur: 'new-rate', hatirlat: 'rem-new', hedefler: 'goal-new' }[t];
+  const add = { hesaplar: 'new-acc', kategoriler: 'new-cat', borclar: 'new-debt', kisi: 'person-new', kur: 'new-rate', hatirlat: 'rem-new', sabit: 'fix-new', hedefler: 'goal-new' }[t];
   $('#navR').innerHTML = add ? `<button class="nav-txt" data-action="${add}" aria-label="Ekle">${svg('plus')}</button>`
     : t === 'silinenler' && db.trash.length ? '<button class="nav-txt" data-action="trash-empty">Boşalt</button>' : '';
 }
@@ -2923,7 +2925,7 @@ function vDaha() {
 }
 function vDahaList() {
   const due = remToday().length, over = remToday().filter(r => remOverdue(r)).length;
-  const val = { hatirlat: over ? `<span class="rbadge">${over}</span>` : due || remActive().length || '', kalk: kalkOn() ? 'Açık' : 'Kapalı', hedefler: goalsActive().length || '', hesaplar: db.accounts.length, kategoriler: db.categories.length, silinenler: db.trash.length || '', ayarlar: '' };
+  const val = { hatirlat: over ? `<span class="rbadge">${over}</span>` : due || remActive().length || '', kalk: kalkOn() ? 'Açık' : 'Kapalı', sabit: fixList().length || '', hedefler: goalsActive().length || '', hesaplar: db.accounts.length, kategoriler: db.categories.length, silinenler: db.trash.length || '', ayarlar: '' };
   return MORE.map(g => `<div class="group">${g.map(([k, l, c]) => `<button class="gitem" data-action="tab" data-tab="${k}">
     <span class="gi" style="background:${c}">${svg(k)}</span>
     <span class="gt"><span>${l}</span><span class="gv">${val[k]}<span class="chev-r">›</span></span></span></button>`).join('')}</div>`).join('');
@@ -4137,7 +4139,7 @@ function render() {
   $('#ltitle').textContent = ui.tab === 'hesap' ? accName() : ui.tab === 'kisi' ? personName() : TITLES[ui.tab];
   document.body.classList.toggle('has-fab', ['ozet', 'islemler', 'hesap'].includes(ui.tab));
   drawNav();
-  const views = { ozet: vOzet, islemler: vTx, hesaplar: vAcc, borclar: vDebt, kategoriler: vCat, kur: vRate, altin: vGold, ayarlar: vSet, daha: vDaha, silinenler: vTrash, kalk: vKalk, hatirlat: vHat, hesap: vHesap, hedefler: vGoals, kisi: vKisi, yatirim: vInv };
+  const views = { ozet: vOzet, islemler: vTx, hesaplar: vAcc, borclar: vDebt, kategoriler: vCat, kur: vRate, altin: vGold, ayarlar: vSet, daha: vDaha, silinenler: vTrash, kalk: vKalk, hatirlat: vHat, sabit: vFix, hesap: vHesap, hedefler: vGoals, kisi: vKisi, yatirim: vInv };
   const v = $('#view');
   v.innerHTML = views[ui.tab]();
   v.querySelectorAll('[data-cp-val]').forEach(i => cpDraw(i.dataset.cpVal));
@@ -5439,7 +5441,7 @@ if (NATIVE) {
    iPhone uygulamasında en yakın REM_MAX uyarı yerel bildirim olarak kurulur (kimlik 3000+, Tamamlandı / Ertele düğmeli);
    web'de uygulama açıkken uyarır. */
 const REM_PRI = [[0, 'Yok'], [1, 'Düşük'], [2, 'Orta'], [3, 'Yüksek']];
-const REM_ALERT = [[0, 'Tam zamanında'], [5, '5 dk önce'], [15, '15 dk önce'], [30, '30 dk önce'], [60, '1 saat önce'],
+const REM_ALERT = [[-1, 'Bildirim yok'], [0, 'Tam zamanında'], [5, '5 dk önce'], [15, '15 dk önce'], [30, '30 dk önce'], [60, '1 saat önce'],
   [120, '2 saat önce'], [1440, '1 gün önce'], [2880, '2 gün önce'], [10080, '1 hafta önce']];
 const REM_REP = [['', 'Tekrar yok'], ['day', 'Her gün'], ['weekday', 'Hafta içi her gün'], ['week', 'Her hafta'], ['2week', '2 haftada bir'],
   ['month', 'Her ay'], ['year', 'Her yıl'], ['custom', 'Özel…']];
@@ -5545,7 +5547,7 @@ function remRow(r) {
     r.done ? `Tamamlandı ${esc(fmtTs(r.doneAt || r.ts))}` : `<span class="${over ? 'exp' : ''}">${esc(remWhen(r))}</span>`,
     r.rep && !r.done ? '↻ ' + esc(remRepLabel(r)) : '',
     remRenews(r) && !r.done && remLastDone(r) ? `son: ${esc(remLastLabel(remLastDone(r)))}` : '',
-    r.alert && r.date && !r.done ? '🔔 ' + esc((REM_ALERT.find(a => a[0] === r.alert) || ['', ''])[1]) : '',
+    r.alert && r.date && !r.done ? (r.alert < 0 ? '🔕' : '🔔 ' + esc((REM_ALERT.find(a => a[0] === r.alert) || ['', ''])[1])) : '',
     r.amount ? `<b class="num">${fmt(r.amount, r.currency)}</b>` : '',
   ].filter(Boolean);
   const acts = (r.done ? '' : swBtn('Ertele', 'rem-snooze', r.id, 'edit') + (r.rep ? swBtn('Atla', 'rem-skip', r.id, 'ok') : '')) + swBtn('Sil', 'rem-del', r.id);
@@ -5630,6 +5632,92 @@ function remOzet() {
   </div>`;
 }
 
+/* ---------- sabit giderler ----------
+   Ayrı bir kayıt yok: tutarı olan tekrarlayan hatırlatıcılar (kira, internet, jeneratör, telefon, abonelikler…) sabit gider
+   sayılır. Böylece ödeme günü hatırlatılır, "Öde" deyince o seferki tamamlanır ve tutar gider olarak kaydedilebilir.
+   Aylık karşılık: yıllık /12, 3 ayda bir /3, haftalık ×52/12…; toplam gösterim para biriminde bugünkü kurla. */
+const fixList = () => db.reminders.filter(r => !r.done && r.rep && r.date && r.amount > 0);
+function fixMonthly(r) {
+  const a = +r.amount || 0, n = Math.max(1, Math.round(+r.every || 1));
+  switch (r.rep) {
+    case 'day': return a * 365 / 12;
+    case 'weekday': return a * 261 / 12;
+    case 'week': return a * 52 / 12 * Math.max(1, (r.days || []).length);
+    case '2week': return a * 26 / 12;
+    case 'month': return a;
+    case 'year': return a / 12;
+    case 'custom': return ({ day: a * 365 / 12, week: a * 52 / 12, month: a, year: a / 12 }[r.unit] ?? a) / n;
+  }
+  return 0;
+}
+/* Ayda bir ya da daha seyrek ödenenlerde bu ayın durumu: paid (bu ayki ödendi), due/over (bu ay ödenecek / gecikti),
+   later (bu ay ödemesi yok). Daha sık ödenenler (haftalık vb.) yalnız aylık toplama girer: freq. */
+const fixLong = r => r.rep === 'month' || r.rep === 'year' || (r.rep === 'custom' && (r.unit === 'month' || r.unit === 'year'));
+function fixState(r, M = today().slice(0, 7)) {
+  if (!fixLong(r)) return 'freq';
+  if (r.date.slice(0, 7) <= M) return remOverdue(r) ? 'over' : 'due';
+  return (r.log || []).some(x => (x.d || '').slice(0, 7) === M) ? 'paid' : 'later';
+}
+function fixSum() {
+  const D = disp(), rt = nowRate(), list = fixList(), nat = { IQD: 0, USD: 0 };
+  let tot = 0, paid = 0, due = 0, nDue = 0;
+  for (const r of list) {
+    const cur = r.currency === 'USD' ? 'USD' : 'IQD', m = fixMonthly(r), st = fixState(r);
+    tot += conv(m, cur, D, rt); nat[cur] += m;
+    if (st === 'paid') paid += conv(r.amount, cur, D, rt);
+    else if (st === 'due' || st === 'over') { due += conv(r.amount, cur, D, rt); nDue++; }
+  }
+  return { D, list, tot, nat, paid, due, nDue };
+}
+/* Bu ayın ilerlemesi: ödenen / (ödenen + kalan). */
+const fixBar = s => {
+  if (!(s.paid + s.due)) return '';
+  const mn = MNAME.format(new Date()), m = mn[0].toLocaleUpperCase('tr') + mn.slice(1);
+  return `<div class="dprog" style="margin-top:12px"><span>Bu ay · ${m}</span><span>${s.nDue ? `${s.nDue} ödeme kaldı` : 'Hepsi ödendi ✓'}</span></div>
+  <div class="bar-track" style="margin:6px 0"><div class="bar-fill" style="width:${Math.max(s.paid ? 2 : 0, s.paid / (s.paid + s.due) * 100)}%;background:var(--inc)"></div></div>
+  <div class="dprog"><span>Ödendi <b class="num">${fmt(s.paid, s.D)}</b></span><span>Kalan <b class="num">${fmt(s.due, s.D)}</b></span></div>`;
+};
+function fixRow(r) {
+  const c = cat(r.categoryId), cur = r.currency === 'USD' ? 'USD' : 'IQD', st = fixState(r), d = remEffDate(r);
+  const ic = catEmoji(c) || catEmoji({ name: r.title }) || '🧾', col = c ? c.color : remList(r.list)[2];
+  const when = st === 'paid' ? '<span class="inc">✓ Bu ayki ödendi</span>'
+    : st === 'over' ? `<span class="exp">Gecikti · ${esc(remDayLabel(d))}</span>`
+    : st === 'due' ? `Bu ay · ${esc(remDayLabel(d))}` : `Sonraki: ${esc(remDayLabel(d))}`;
+  return `<div class="tx fixr"><div class="ic tint" style="--c:${col}">${ic}</div>
+    <div class="m tap" data-action="rem-edit" data-id="${r.id}"><div class="t">${esc(r.title)}</div><div class="s">${esc(remRepLabel(r))}${r.alert < 0 ? ' · 🔕' : ''}</div><div class="s">${when}</div></div>
+    <div class="a"><b class="num">${fmt(r.amount, cur)}</b>${r.rep !== 'month' ? `<small class="num muted">≈ ${fmt(fixMonthly(r), cur)}/ay</small>` : ''}
+      ${st === 'due' || st === 'over' ? `<button class="btn sm primary" data-action="rem-done" data-id="${r.id}">Öde</button>` : ''}</div></div>`;
+}
+const fixPreset = () => ({ fix: true, title: '', rep: 'month', every: 1, unit: 'month', list: 'odeme', date: today() });
+function vFix() {
+  const s = fixSum(), D = s.D;
+  const add = '<button class="btn primary block" data-action="fix-new" style="margin-bottom:10px">+ Sabit gider ekle</button>';
+  const note = `<p class="muted" style="font-size:12px;margin:0 4px 14px">Tutarı olan her tekrarlayan hatırlatıcı burada sayılır. Ödeme günü gelince hatırlatır;
+    <b>Öde</b>'ye basınca o ayki ödendi sayılır ve tutarı gider olarak kaydedebilirsin. Yıllık ya da birkaç ayda bir ödenenler aylığa bölünerek toplanır.</p>`;
+  if (!s.list.length) return `<div class="card"><div class="empty">Henüz sabit gider yok.<br><small>Kira, internet, jeneratör, telefon, okul, abonelikler…
+    Hepsini ekle, her ay ne kadar sabit gider çıktığını burada gör.</small></div></div>` + add + note;
+  const rt = nowRate(), list = s.list.slice().sort((a, b) => conv(fixMonthly(b), b.currency, D, rt) - conv(fixMonthly(a), a.currency, D, rt));
+  return `<div class="card">
+    <div class="muted" style="font-size:13px">Aylık sabit gider (${D})</div>
+    <div class="big num">${fmtH(s.tot, D)}</div>
+    <div class="muted" style="font-size:13px">Yılda ≈ <b class="num">${fmt(s.tot * 12, D)}</b> · ${s.list.length} kalem</div>
+    ${s.nat.IQD && s.nat.USD ? `<div class="muted num" style="font-size:13px">Aylık ${fmt(s.nat.IQD, 'IQD')} + ${fmt(s.nat.USD, 'USD')}</div>` : ''}
+    ${fixBar(s)}
+  </div>
+  <div class="card" style="padding:4px 12px">${list.map(fixRow).join('')}</div>` + add + note;
+}
+/* Özet'te kısa kart: aylık toplam ve bu ayın ödenen/kalan durumu. */
+function fixOzet() {
+  const s = fixSum();
+  if (!s.list.length) return '';
+  return `<div class="card">
+    <div class="krow" style="margin-bottom:2px"><b style="flex:1;font-size:16px">Sabit giderler</b><a class="lnk" data-action="tab" data-tab="sabit">Tümü ›</a></div>
+    <div class="krow"><span class="muted" style="flex:1">Aylık</span><b class="num">${fmtH(s.tot, s.D)}</b></div>
+    ${fixBar(s)}
+  </div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-action="fix-new"]')) { closeSw(); remSheet(null, fixPreset()); } });
+
 /* ----- düzenleme paneli ----- */
 function remSheet(r, preset) {
   const e = r || null, v = Object.assign({ title: '', note: '', date: today(), time: '', rep: '', every: 1, unit: 'day', days: [], until: '', alert: 0, pri: 0,
@@ -5639,9 +5727,10 @@ function remSheet(r, preset) {
   const hist = e && e.log && e.log.length ? `<div class="fxbox"><b style="font-size:13px">${remRenews(e) ? 'Yapıldığı günler' : 'Son tamamlananlar'}</b>${e.log.slice(0, 6).map(x =>
     `<div class="subline"><span>${esc(remDayLabel(x.d))}</span><span class="muted">${x.ts ? esc(fmtTs(x.ts)) : 'elle girildi'}</span></div>`).join('')}</div>` : '';
   const accs = accOrdered();
-  openSheet(`<form data-form="rem" class="dlg"${e ? ` data-id="${e.id}"` : ''}>${sheetNav(e ? 'Hatırlatıcıyı düzenle' : 'Yeni hatırlatıcı', e ? 'Kaydet' : 'Ekle')}
+  const fx = !e && preset && preset.fix;
+  openSheet(`<form data-form="rem" class="dlg"${e ? ` data-id="${e.id}"` : ''}${fx ? ' data-fix="1"' : ''}>${sheetNav(e ? 'Hatırlatıcıyı düzenle' : fx ? 'Yeni sabit gider' : 'Yeni hatırlatıcı', e ? 'Kaydet' : 'Ekle')}
     <div class="sheet-body">
-      <input name="title" required maxlength="80" autocomplete="off" placeholder="Başlık (ör. Elektrik faturası)" value="${esc(v.title)}" class="rtitle">
+      <input name="title" required maxlength="80" autocomplete="off" placeholder="${fx ? 'Ne için? (ör. Kira, internet, jeneratör)' : 'Başlık (ör. Elektrik faturası)'}" value="${esc(v.title)}" class="rtitle">
       <textarea name="note" rows="2" maxlength="500" placeholder="Not (isteğe bağlı)">${esc(v.note)}</textarea>
       <div>
         <div class="chips" style="margin-top:0">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['weekend', 'Hafta sonu'], ['nextweek', 'Gelecek hafta'], ['none', 'Tarih yok']]
@@ -5667,13 +5756,13 @@ function remSheet(r, preset) {
         <div class="chips rlists">${remLists().map(([k, l, c]) => `<button type="button" class="chip pick ${remList(v.list)[0] === k ? 'sel' : ''}" data-action="rem-list" data-v="${k}"><span class="dot" style="background:${c}"></span>${esc(l)}</button>`).join('')}<button type="button" class="chip pick" data-action="rem-list-new">+ Yeni liste</button></div>
         <div class="rnewlist hide" data-rem-newlist><input type="color" data-rem-newcolor value="${PALETTE[db.remLists.length % PALETTE.length]}" aria-label="Renk">
           <input data-rem-newname maxlength="30" placeholder="Liste adı (ör. Okul)" autocomplete="off"><button type="button" class="btn primary" data-action="rem-list-add">Ekle</button></div></div>
-      <details ${v.amount ? 'open' : ''}><summary>Ödeme bilgisi <span class="muted" style="font-weight:400">(isteğe bağlı)</span></summary>
+      <details ${v.amount || fx ? 'open' : ''}><summary>Ödeme bilgisi <span class="muted" style="font-weight:400">${fx ? '(tutarı yaz)' : '(isteğe bağlı)'}</span></summary>
         <div style="display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:6px">
           <label>Tutar<input name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${v.amount ? esc(fmtIn(v.amount, 'any')) : ''}"></label>
           <label>Para birimi<select name="currency"><option value="IQD" ${sel('IQD', v.currency)}>Dinar (IQD)</option><option value="USD" ${sel('USD', v.currency)}>Dolar (USD)</option></select></label>
           <label style="grid-column:1/-1">Hesap<select name="accountId"><option value="">— Öderken seçerim —</option>${accs.map(a => `<option value="${a.id}" ${sel(a.id, v.accountId)}>${esc(accLabel(a))} (${a.currency})</option>`).join('')}</select></label>
           <div style="grid-column:1/-1"><label>Kategori</label>${cpHTML('remCat', { name: 'categoryId', value: v.categoryId || '', types: ['expense'], extras: [['', '— Öderken seçerim —']] })}</div>
-          <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">Tamamlandığında bu tutarı tek dokunuşla gider olarak kaydedebilirsiniz.</p>
+          <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">Tamamlandığında bu tutarı tek dokunuşla gider olarak kaydedebilirsiniz. Tekrarlayan hatırlatıcıda tutar varsa Sabit giderler'de de sayılır.</p>
         </div></details>
       ${e && e.snz ? `<p class="muted" style="margin:0;font-size:13px">💤 Bu seferki tekrar ${esc(remDayLabel(remEffDate(e)))} ${hhmm(e.snz)}'e ertelendi. Tarih veya saati değiştirirseniz erteleme kalkar.</p>` : ''}
       ${hist}
@@ -5713,6 +5802,8 @@ function remSubmit(form, v) {
   if (!title) { toast('Başlık yazın.'); form.elements.title.focus(); return false; }
   const amount = v.amount && v.amount.trim() ? num(v.amount) : 0;
   if (!(amount >= 0)) { toast('Tutar geçersiz.'); form.elements.amount.focus(); return false; }
+  if (form.dataset.fix && !(amount > 0)) { toast('Tutarı yazın.'); form.elements.amount.focus(); return false; }
+  if (form.dataset.fix && !v.rep) { toast('Ne sıklıkla ödendiğini seçin (ör. Her ay).'); form.elements.rep.focus(); return false; }
   const renew = remRenews(v), last = renew ? v.last || '' : '';
   if (last > today()) { toast('Son yapıldığı gün ileride olamaz.'); form.elements.last.focus(); return false; }
   if (last && !v.date) v.date = remRenewNext(v, last);
@@ -5848,7 +5939,7 @@ function choose(title, opts) {
 function remAlerts(limit = REM_MAX) {
   const now = Date.now(), out = [];
   for (const r of db.reminders) {
-    if (r.done || !r.date) continue;
+    if (r.done || !r.date || r.alert < 0) continue;
     let date = r.date;
     for (let k = 0; k < 3 && date; k++) {
       const due = k === 0 && r.snz ? r.snz : remAt(date, r.time), at = k === 0 && r.snz ? r.snz : due - (r.alert || 0) * 60e3;
@@ -5906,7 +5997,7 @@ function remTick() {
   if (NATIVE) return;
   const now = Date.now(), from = remLastCheck; remLastCheck = now;
   for (const r of db.reminders) {
-    if (r.done || !r.date) continue;
+    if (r.done || !r.date || r.alert < 0) continue;
     const due = remEff(r), at = r.snz ? r.snz : due - (r.alert || 0) * 60e3;
     if (at > from && at <= now) {
       $('#kalkBanI').textContent = '⏰'; $('#kalkBanT').textContent = r.title; $('#kalkBanB').textContent = remBody({ r, date: r.date, at, due });
