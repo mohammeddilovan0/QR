@@ -11,6 +11,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Üst üste gönderimde eski derleme sonradan bitip indirme bağlantısını eski sürümle ezmesin: yenisi gelince eskisi iptal edilir.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ipa:
     runs-on: macos-15
@@ -52,6 +56,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Bu derleme main'in en son hâli değilse bağlantıya dokunma (daha yeni bir derleme onu güncelleyecek).
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then echo "main ilerlemiş ($head); bağlantı güncellenmiyor."; exit 0; fi
           gh release delete ios -y --cleanup-tag || true
           gh release create ios KisiselHesap.ipa --target "$GITHUB_SHA" --title "iPhone uygulaması" --latest=false \
             --notes "SideStore ile yükleyin: Safari'de bu dosyayı indirin, SideStore → My Apps → + ile seçin."
