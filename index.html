@@ -1676,7 +1676,7 @@ function accRange() {
     const f = d => SHORTDATE.format(parse(d));
     return { start: a, end: b, label: ui.accFrom && ui.accTo ? `${f(a)} – ${f(b)}` : ui.accFrom ? `${f(a)} sonrası` : ui.accTo ? `${f(b)} öncesi` : 'Tüm tarihler' };
   }
-  return null;
+  return { start: '0000-01-01', end: '9999-12-31', label: 'Tüm zamanlar' };
 }
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.accd; if (!k) return; ui[k === 'from' ? 'accFrom' : 'accTo'] = e.target.value; ui.accMore = false; render(); });
 function vHesap() {
@@ -1696,8 +1696,8 @@ function vHesap() {
   const liveOkx = ids.includes(okxAccId());
   let run = ids.reduce((s, id) => s + conv(Number(acc(id).opening) || 0, acc(id).currency, C, one ? 1 : r), 0);
   for (const t of txs) { run += delta(t); after[t.id] = run; }
-  // Tarih aralığı: seçilmediyse liste hepsi, giren/çıkan bu ay; seçildiyse ikisi de o aralık.
-  const R = accRange(), m = R || range('month', today());
+  // Tarih aralığı: liste ve giren/çıkan seçilen aralığa göre ("Tümü": tüm zamanlar).
+  const R = accRange(), m = R;
   let inn = 0, out = 0;
   for (const t of txs) if (t.date >= m.start && t.date <= m.end) { const d = delta(t); if (d > 0) inn += d; else out -= d; }
   const list = txs.slice().reverse().filter(t => !R || (t.date >= R.start && t.date <= R.end)), shown = list.slice(0, ui.accMore ? list.length : 60);
@@ -1721,8 +1721,8 @@ function vHesap() {
       <button class="btn sm" data-action="edit-acc" data-id="${(sel || a).id}">Düzenle</button></div>
     ${kids.length ? `<div class="chips">${chip(null, 'Tümü')}${chip(a, 'Ana hesap')}${kids.map(k => chip(k, k.name)).join('')}</div>` : ''}
     <div class="kpis">
-      <div class="kpi"><div class="l">${R ? 'Giren' : 'Bu ay giren'}</div><div class="v num inc">${fmtH(inn, C)}</div></div>
-      <div class="kpi"><div class="l">${R ? 'Çıkan' : 'Bu ay çıkan'}</div><div class="v num">${fmtH(out, C)}</div></div>
+      <div class="kpi"><div class="l">Giren</div><div class="v num inc">${fmtH(inn, C)}</div></div>
+      <div class="kpi"><div class="l">Çıkan</div><div class="v num">${fmtH(out, C)}</div></div>
     </div>
     ${R ? `<div class="muted" style="font-size:12px;margin-top:6px">${esc(R.label)} · net <b class="num ${inn - out < 0 ? 'exp' : 'inc'}">${fmt(inn - out, C, true)}</b></div>` : ''}
     <div class="kbtns">
@@ -1734,7 +1734,7 @@ function vHesap() {
   <div class="chips accr">${ACC_R.map(([k, l]) => `<button class="chip pick ${(ui.accR || '') === k ? 'sel' : ''}" data-action="acc-r" data-v="${k}">${l}</button>`).join('')}</div>
   ${ui.accR === 'custom' ? `<div class="ktimes" style="margin:0 0 12px"><label>Başlangıç<input type="date" data-accd="from" value="${ui.accFrom || ''}"></label><label>Bitiş<input type="date" data-accd="to" value="${ui.accTo || ''}"></label></div>` : ''}
   <div class="card" style="padding:4px 12px">
-    ${list.length ? rows : `<div class="empty">${R ? 'Bu tarih aralığında işlem yok.' : 'Bu hesapta henüz işlem yok.'}</div>`}
+    ${list.length ? rows : `<div class="empty">${ui.accR ? 'Bu tarih aralığında işlem yok.' : 'Bu hesapta henüz işlem yok.'}</div>`}
     ${list.length > shown.length ? `<button class="btn block" data-action="acc-more" style="margin:10px 0">Tümünü göster (${list.length})</button>` : ''}
   </div>
   <p class="muted" style="font-size:12px;margin:0 4px 14px">${list.length} işlem${one ? ' · tutarın altındaki rakam o işlemden sonraki bakiye' : ''}. Düzenlemek için işleme dokunun, silmek için sola kaydırın.</p>`;
