@@ -1657,6 +1657,13 @@ function accDelta(t, id) {
   if (t.type === 'transfer' && t.toAccountId === id) d += t.toAmount - (t.feeTo ? t.fee || 0 : 0);
   return d;
 }
+/* Dinar ↔ dolar transferinde kaç dinarın kaç dolar olduğu ve kuru: "845,000 IQD → $500.00 · 1 $ = 1,690 IQD". */
+function txFxLine(t) {
+  const a = acc(t.accountId), b = acc(t.toAccountId);
+  if (t.type !== 'transfer' || !a || !b || a.currency === b.currency || !(t.amount > 0) || !(t.toAmount > 0)) return '';
+  const iqd = a.currency === 'IQD' ? t.amount : t.toAmount, usd = a.currency === 'USD' ? t.amount : t.toAmount;
+  return `${fmt(t.amount, a.currency)} → ${fmt(t.toAmount, b.currency)} · 1 $ = ${fmtNum(iqd / usd)} IQD`;
+}
 function vHesap() {
   const a = acc(ui.accId);
   if (!a) return '<div class="card"><div class="empty">Hesap bulunamadı.</div></div>';
@@ -1682,18 +1689,19 @@ function vHesap() {
   let rows = '', last = '';
   for (const t of shown) {
     if (t.date !== last) { last = t.date; rows += `<div class="day"><span>${esc(dayHead(t.date))}</span></div>`; }
-    const { title, sub, col, ic, locked } = txInfo(t), d = delta(t);
+    const { title, sub, col, ic, locked } = txInfo(t), d = delta(t), fx = txFxLine(t);
     const amt = Math.abs(d) < (C === 'USD' ? 0.005 : 0.5) ? `<span class="num muted">⇄ ${fmt(t.amount, acc(t.accountId)?.currency || C)}</span>`
       : `<span class="num ${d < 0 ? 'exp' : 'inc'}">${d < 0 ? '−' : '+'}${fmt(Math.abs(d), C)}</span>`;
     const row = `<div class="tx" data-action="${isInvTx(t) ? 'inv-tx' : locked ? 'debt-tx' : 'edit-tx'}" data-id="${t.id}">
       <div class="ic tint" style="--c:${col}">${ic}</div>
-      <div class="m"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div>
+      <div class="m"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>${fx ? fx.split(' · ').map(x => `<div class="s num">${esc(x)}</div>`).join('') : ''}</div>
       <div class="a">${amt}<br><small class="muted num">${one && !liveOkx ? fmt(after[t.id], C) : ''}</small></div></div>`;
     rows += locked ? row : swRow(row, swBtn('Sil', 'del-tx', t.id));
   }
   return `<div class="card">
     <div class="krow"><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${sel && sel !== a ? `${esc(a.name)} › ${esc(sel.name)}` : 'Bakiye'}${one ? '' : ` (≈ ${C})`}</div>
-      <div class="big num ${bal < 0 ? 'exp' : ''}">${fmt(bal, C)}</div></div>
+      <div class="big num ${bal < 0 ? 'exp' : ''}">${fmt(bal, C)}</div>
+      ${one && bal ? `<div class="muted num" style="font-size:13px">≈ ${fmt(conv(bal, C, C === 'USD' ? 'IQD' : 'USD', r), C === 'USD' ? 'IQD' : 'USD')} · 1 $ = ${fmtNum(r)} IQD</div>` : ''}</div>
       <button class="btn sm" data-action="edit-acc" data-id="${(sel || a).id}">Düzenle</button></div>
     ${kids.length ? `<div class="chips">${chip(null, 'Tümü')}${chip(a, 'Ana hesap')}${kids.map(k => chip(k, k.name)).join('')}</div>` : ''}
     <div class="kpis">
