@@ -1700,6 +1700,15 @@ function vHesap() {
   const R = accRange(), m = R;
   let inn = 0, out = 0;
   for (const t of txs) if (t.date >= m.start && t.date <= m.end) { const d = delta(t); if (d > 0) inn += d; else out -= d; }
+  // Başka para biriminden çevrilip giren/çıkan: ör. dolar hesabına kaç dinar girdi (transferlerin gerçek tutarları).
+  const fxIn = { from: 0, to: 0 }, fxOut = { from: 0, to: 0 };
+  if (one) for (const t of txs) {
+    if (t.type !== 'transfer' || t.date < m.start || t.date > m.end || !(t.toAmount > 0)) continue;
+    const a1 = acc(t.accountId), b1 = acc(t.toAccountId); if (!a1 || !b1 || a1.currency === b1.currency) continue;
+    if (ids.includes(t.toAccountId) && !ids.includes(t.accountId)) { fxIn.from += t.amount; fxIn.to += t.toAmount; }
+    else if (ids.includes(t.accountId) && !ids.includes(t.toAccountId)) { fxOut.from += t.amount; fxOut.to += t.toAmount; }
+  }
+  const O = C === 'USD' ? 'IQD' : 'USD', rateOf = x => C === 'USD' ? x.from / x.to : x.to / x.from;
   const list = txs.slice().reverse().filter(t => !R || (t.date >= R.start && t.date <= R.end)), shown = list.slice(0, ui.accMore ? list.length : 60);
   const chip = (x, label) => `<button class="chip pick ${(ui.accSel || '') === (x ? x.id : '') ? 'sel' : ''}" data-action="acc-sel" data-id="${x ? x.id : ''}">${esc(label)}</button>`;
   let rows = '', last = '';
@@ -1721,9 +1730,11 @@ function vHesap() {
       <button class="btn sm" data-action="edit-acc" data-id="${(sel || a).id}">Düzenle</button></div>
     ${kids.length ? `<div class="chips">${chip(null, 'Tümü')}${chip(a, 'Ana hesap')}${kids.map(k => chip(k, k.name)).join('')}</div>` : ''}
     <div class="kpis">
-      <div class="kpi"><div class="l">Giren</div><div class="v num inc">${fmtH(inn, C)}</div></div>
+      <div class="kpi"><div class="l">Giren</div><div class="v num inc">${fmtH(inn, C)}</div>${fxIn.to ? `<small class="num">${fmt(fxIn.from, O)} ${O === 'IQD' ? 'dinardan' : 'dolardan'}</small>` : ''}</div>
       <div class="kpi"><div class="l">Çıkan</div><div class="v num">${fmtH(out, C)}</div></div>
     </div>
+    ${fxIn.to ? `<div class="muted num" style="font-size:13px;margin-top:8px">${O === 'IQD' ? 'Dinardan' : 'Dolardan'} giren: <b>${fmt(fxIn.from, O)}</b> → <b class="inc">${fmt(fxIn.to, C)}</b><br>ortalama kur 1 $ = ${fmtNum(rateOf(fxIn))} IQD</div>` : ''}
+    ${fxOut.to ? `<div class="muted num" style="font-size:13px;margin-top:4px">${O === 'IQD' ? 'Dinara' : 'Dolara'} çıkan: <b>${fmt(fxOut.from, C)}</b> → <b>${fmt(fxOut.to, O)}</b><br>ortalama kur 1 $ = ${fmtNum(C === 'USD' ? fxOut.to / fxOut.from : fxOut.from / fxOut.to)} IQD</div>` : ''}
     ${R ? `<div class="muted" style="font-size:12px;margin-top:6px">${esc(R.label)} · net <b class="num ${inn - out < 0 ? 'exp' : 'inc'}">${fmt(inn - out, C, true)}</b></div>` : ''}
     <div class="kbtns">
       <button class="btn" data-action="acc-tx" data-type="expense">− Gider</button>
