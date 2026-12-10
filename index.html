@@ -193,6 +193,14 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .tx .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .a{font-weight:650;text-align:right;white-space:nowrap}
+.mkt-head{display:flex;gap:16px;align-items:center}.mkt-head b{display:block;font-size:16px}.mkt-head small{display:block;font-size:12px;margin-top:2px}
+.mkt-clock{font-size:30px;font-weight:700}
+.mkt-row{padding:10px 0;border-top:1px solid var(--line)}.mkt-row:first-of-type{border-top:0}
+.mkt-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.mkt-top small{font-size:12px;text-align:right}
+.mkt-st{font-size:13px;margin-top:2px}.mkt-on{color:var(--inc);font-weight:600}
+.mkt-bar{position:relative;height:8px;margin-top:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.mkt-bar i{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.85}.mkt-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.mkt-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
 .btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}
 .msgf label{display:block;margin-top:10px}.msgf .chips{margin-top:6px}
 .msgout{margin:0;padding:12px;border-radius:10px;background:var(--soft);font:600 17px/1.6 system-ui,sans-serif;white-space:pre-wrap;text-align:right}
@@ -2945,8 +2953,8 @@ const ICON = {
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const TABS = [['ozet', 'Özet'], ['islemler', 'İşlemler'], ['borclar', 'Borçlar'], ['piyasa', 'Piyasa'], ['daha', 'Daha fazla']];
 /* Her ekranın alt menüde hangi sekmeye ait olduğu. */
-const TAB_OF = { kisi: 'borclar', hesap: 'ozet', hatirlat: 'daha', sabit: 'daha', mesaj: 'daha', hedefler: 'daha', kalk: 'daha', kur: 'piyasa', altin: 'piyasa', yatirim: 'piyasa', hesaplar: 'daha', kategoriler: 'daha', ayarlar: 'daha', silinenler: 'daha' };
-const TITLES = { ozet: 'Özet', islemler: 'İşlemler', borclar: 'Borç / Alacak', kur: 'Piyasa', altin: 'Piyasa', yatirim: 'Piyasa', daha: 'Daha fazla',
+const TAB_OF = { kisi: 'borclar', hesap: 'ozet', hatirlat: 'daha', sabit: 'daha', mesaj: 'daha', hedefler: 'daha', kalk: 'daha', kur: 'piyasa', altin: 'piyasa', yatirim: 'piyasa', saat: 'piyasa', hesaplar: 'daha', kategoriler: 'daha', ayarlar: 'daha', silinenler: 'daha' };
+const TITLES = { ozet: 'Özet', islemler: 'İşlemler', borclar: 'Borç / Alacak', kur: 'Piyasa', altin: 'Piyasa', yatirim: 'Piyasa', saat: 'Piyasa', daha: 'Daha fazla',
   hesaplar: 'Hesaplar', kategoriler: 'Kategoriler', ayarlar: 'Ayarlar', silinenler: 'Silinenler', kalk: 'Ayağa kalk', hatirlat: 'Hatırlatıcılar', sabit: 'Sabit giderler', mesaj: 'Mesaj hazırla', hedefler: 'Birikim hedefleri', kisi: 'Kişi' };
 const MORE = [
   [['hatirlat', 'Hatırlatıcılar', '#ff9500'], ['sabit', 'Sabit giderler', '#e5484d'], ['mesaj', 'Mesaj hazırla', '#3b82c4'], ['hedefler', 'Birikim hedefleri', '#2e9e6b'], ['kalk', 'Ayağa kalk', '#30a46c']],
@@ -2982,7 +2990,7 @@ function vDahaList() {
     <span class="gi" style="background:${c}">${svg(k)}</span>
     <span class="gt"><span>${l}</span><span class="gv">${val[k]}<span class="chev-r">›</span></span></span></button>`).join('')}</div>`).join('');
 }
-const mktSeg = () => `<div class="seg mseg"><button data-action="tab" data-tab="kur" class="${ui.tab === 'kur' ? 'on' : ''}">Kur</button><button data-action="tab" data-tab="altin" class="${ui.tab === 'altin' ? 'on' : ''}">Altın</button><button data-action="tab" data-tab="yatirim" class="${ui.tab === 'yatirim' ? 'on' : ''}">Yatırım</button></div>`;
+const mktSeg = () => `<div class="seg mseg"><button data-action="tab" data-tab="kur" class="${ui.tab === 'kur' ? 'on' : ''}">Kur</button><button data-action="tab" data-tab="altin" class="${ui.tab === 'altin' ? 'on' : ''}">Altın</button><button data-action="tab" data-tab="yatirim" class="${ui.tab === 'yatirim' ? 'on' : ''}">Yatırım</button><button data-action="tab" data-tab="saat" class="${ui.tab === 'saat' ? 'on' : ''}">Saatler</button></div>`;
 
 
 /* ---------- yatırımlar: kripto, altın, hisse ----------
@@ -4193,7 +4201,7 @@ function render() {
   $('#ltitle').textContent = ui.tab === 'hesap' ? accName() : ui.tab === 'kisi' ? personName() : TITLES[ui.tab];
   document.body.classList.toggle('has-fab', ['ozet', 'islemler', 'hesap'].includes(ui.tab));
   drawNav();
-  const views = { ozet: vOzet, islemler: vTx, hesaplar: vAcc, borclar: vDebt, kategoriler: vCat, kur: vRate, altin: vGold, ayarlar: vSet, daha: vDaha, silinenler: vTrash, kalk: vKalk, hatirlat: vHat, sabit: vFix, mesaj: vMsg, hesap: vHesap, hedefler: vGoals, kisi: vKisi, yatirim: vInv };
+  const views = { ozet: vOzet, islemler: vTx, hesaplar: vAcc, borclar: vDebt, kategoriler: vCat, kur: vRate, altin: vGold, ayarlar: vSet, daha: vDaha, silinenler: vTrash, kalk: vKalk, hatirlat: vHat, sabit: vFix, mesaj: vMsg, hesap: vHesap, hedefler: vGoals, kisi: vKisi, yatirim: vInv, saat: vSaat };
   const v = $('#view');
   v.innerHTML = views[ui.tab]();
   v.querySelectorAll('[data-cp-val]').forEach(i => cpDraw(i.dataset.cpVal));
@@ -5690,6 +5698,77 @@ function remOzet() {
     ${list.length > 4 ? `<a class="lnk" data-action="tab" data-tab="hatirlat" style="display:block;margin-top:8px">+${list.length - 4} hatırlatıcı daha</a>` : ''}
   </div>`;
 }
+
+/* ---------- piyasa saatleri ----------
+   Döviz/altın seansları ve borsaların şu an açık olup olmadığı. Saatler her borsanın kendi saat diliminde tanımlıdır
+   (yaz saati Intl ile kendiliğinden), ekranda telefonun saatiyle (Erbil) gösterilir. Resmî tatiller hesaba katılmaz. */
+const MKT_FX = [
+  ['Sidney', '🇦🇺', 'Australia/Sydney', [[420, 960]], '#14b8a6'],
+  ['Tokyo', '🇯🇵', 'Asia/Tokyo', [[540, 1080]], '#e5484d'],
+  ['Londra', '🇬🇧', 'Europe/London', [[480, 1020]], '#3b82c4'],
+  ['New York', '🇺🇸', 'America/New_York', [[480, 1020]], '#e8a33d'],
+];
+const MKT_STOCK = [
+  ['New York (NYSE, Nasdaq)', '🇺🇸', 'America/New_York', [[570, 960]]],
+  ['Londra (LSE)', '🇬🇧', 'Europe/London', [[480, 990]]],
+  ['Frankfurt (Xetra)', '🇩🇪', 'Europe/Berlin', [[540, 1050]]],
+  ['Tokyo (TSE)', '🇯🇵', 'Asia/Tokyo', [[540, 690], [750, 930]]],
+  ['Hong Kong (HKEX)', '🇭🇰', 'Asia/Hong_Kong', [[570, 720], [780, 960]]],
+  ['Şanghay (SSE)', '🇨🇳', 'Asia/Shanghai', [[570, 690], [780, 900]]],
+  ['Sidney (ASX)', '🇦🇺', 'Australia/Sydney', [[600, 960]]],
+  ['Irak (ISX)', '🇮🇶', 'Asia/Baghdad', [[600, 720]], [0, 1, 2, 3, 4]],
+];
+const MKT_WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }, mktFmt = {};
+/* Verilen anda o saat dilimindeki hafta günü ve günün dakikası. */
+function mktWall(tz, t) {
+  const f = mktFmt[tz] || (mktFmt[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  const o = {}; for (const x of f.formatToParts(new Date(t))) o[x.type] = x.value;
+  return { wd: MKT_WD[o.weekday], m: (+o.hour % 24) * 60 + +o.minute };
+}
+const mktOpenAt = (mk, t) => { const w = mktWall(mk[2], t), days = mk[5] || [1, 2, 3, 4, 5]; return days.includes(w.wd) && mk[3].some(([a, b]) => w.m >= a && w.m < b); };
+/* Durumun değişeceği ilk an (yarım saatlik adımlarla, en çok 4 gün ileri). */
+function mktNext(mk, now) {
+  const open = mktOpenAt(mk, now), step = 30 * 60e3;
+  let t = Math.ceil(now / step) * step;
+  for (let i = 0; i < 4 * 48; i++, t += step) if (mktOpenAt(mk, t) !== open) return { open, at: t };
+  return { open, at: 0 };
+}
+const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} gün ${h % 24} sa` : h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
+const mktHM = t => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? 'yarın ' : REMWD.format(new Date(t)) + ' '; };
+/* Bugün (telefon saatiyle) açık olduğu aralıklar: [başlangıç, bitiş] dakika olarak; çubuk için. */
+function mktToday(mk) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const out = []; let s = -1;
+  for (let i = 0; i <= 96; i++) { const o = i < 96 && mktOpenAt(mk, d0.getTime() + i * 15 * 60e3); if (o && s < 0) s = i * 15; if (!o && s >= 0) { out.push([s, i * 15]); s = -1; } }
+  return out;
+}
+function mktRow(mk, now, bar) {
+  const n = mktNext(mk, now), col = mk[4] || 'var(--accent)';
+  const st = n.open ? `<span class="mkt-on">● Açık</span> · ${n.at ? `${mktLeft(n.at - now)} sonra kapanır (${mktHM(n.at)})` : ''}`
+    : `<span class="muted">○ Kapalı</span> · ${n.at ? `${mktDay(n.at)}${mktHM(n.at)}'de açılır (${mktLeft(n.at - now)})` : ''}`;
+  const today = mktToday(mk), nowM = new Date(now).getHours() * 60 + new Date(now).getMinutes();
+  const hours = today.length ? today.map(([a, b]) => `${pad(Math.floor(a / 60))}:${pad(a % 60)}–${pad(Math.floor(b / 60) % 24)}:${pad(b % 60)}`).join(', ') : 'bugün kapalı';
+  return `<div class="mkt-row"><div class="mkt-top"><b>${mk[1]} ${esc(mk[0])}</b><small class="muted num">${hours}</small></div>
+    <div class="mkt-st">${st}</div>
+    ${bar ? `<div class="mkt-bar">${today.map(([a, b]) => `<i style="left:${a / 14.4}%;width:${(b - a) / 14.4}%;background:${col}"></i>`).join('')}<b style="left:${nowM / 14.4}%"></b></div>` : ''}</div>`;
+}
+function vSaat() {
+  ui.lastMkt = 'saat';
+  const now = Date.now(), open = MKT_FX.filter(mk => mktOpenAt(mk, now));
+  const fxOpen = MKT_FX.some(mk => mktOpenAt(mk, now)), ny = mktOpenAt(MKT_FX[3], now), lo = mktOpenAt(MKT_FX[2], now);
+  const head = !fxOpen ? '<b>Döviz ve altın piyasası kapalı</b><small class="muted">Hafta sonu işlem yok; Pazartesi sabahı Sidney ile açılır.</small>'
+    : lo && ny ? '<b>Londra + New York birlikte açık</b><small class="muted">Günün en hareketli saatleri: altın ve dolar fiyatı en çok bu aralıkta oynar.</small>'
+    : `<b>${open.map(mk => mk[0]).join(' + ')} açık</b><small class="muted">${ny || lo ? 'Hareketli saatler.' : 'Asya seansı: genelde daha sakin.'}</small>`;
+  return mktSeg() + `
+  <div class="card mkt-head"><div class="mkt-clock num">${mktHM(now)}</div><div>${head}</div></div>
+  <div class="card"><h2>Döviz ve altın seansları</h2>
+    ${MKT_FX.map(mk => mktRow(mk, now, true)).join('')}
+    <div class="mkt-axis num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+  </div>
+  <div class="card"><h2>Borsalar</h2>${MKT_STOCK.map(mk => mktRow(mk, now, false)).join('')}</div>
+  <p class="muted" style="font-size:12px;margin:0 4px 14px">Saatler telefonunun saatine göre. Yaz/kış saati kendiliğinden hesaplanır; resmî tatiller hesaba katılmaz. Altın ve döviz 7/24 değil, hafta içi işlem görür.</p>`;
+}
+setInterval(() => { if (ui.tab === 'saat' && !document.hidden && !document.querySelector('dialog[open]')) render(); }, 30e3);
 
 /* ---------- mesaj hazırla ----------
    Para çekme/yatırma bildirimini kopyalanacak metin olarak hazırlar (hesaplara karışmaz):
