@@ -201,9 +201,10 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .mkt-bar{position:relative;height:8px;margin-top:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .mkt-bar i{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.85}.mkt-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .mkt-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
-.ff-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ff-row.past{opacity:.5}
+.ff-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ff-row.past{opacity:.5}
 .ff-time{width:58px;flex:none;font-size:13px;color:var(--muted);padding-top:1px}.ff-imp{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px}
-.ff-row .m{flex:1;min-width:0}.ff-row .t{font-size:14px}.ff-row .s{font-size:12px;color:var(--muted)}
+.ff-row .m{flex:1;min-width:0}.ff-chev{width:10px;flex:none;color:var(--muted);transition:transform .15s;padding-top:1px}.ff-row.open .ff-chev{transform:rotate(90deg)}
+.ff-info{flex-basis:100%;margin-top:2px;padding:10px;border-radius:10px;background:var(--soft);font-size:13px}.ff-info p{margin:4px 0}.ff-info ul{margin:4px 0 0;padding-left:18px}.ff-info li{margin:3px 0}.ff-row .t{font-size:14px}.ff-row .s{font-size:12px;color:var(--muted)}
 .ff-next{font-size:13px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#e5484d 12%,transparent)}
 .btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}
 .msgf label{display:block;margin-top:10px}.msgf .chips{margin-top:6px}
@@ -5829,6 +5830,51 @@ async function ffLoad(force) {
   ffBusy = false;
   if (ui.tab === 'saat') render();
 }
+/* Takvim satırına dokununca açılan kısa açıklama: veri ne, beklentiden farklı gelirse genelde ne olur.
+   Tür: infl (enflasyon), grow (büyüme/istihdam), unemp (işsizlik), rate (faiz kararı), talk (açıklama/konuşma), oil, trade. */
+const FF_KB = [
+  [/core pce/i, 'infl', 'Çekirdek PCE fiyat endeksi', "ABD Merkez Bankası'nın (Fed) en çok baktığı enflasyon göstergesi; gıda ve enerji hariç fiyat artışı."],
+  [/core cpi/i, 'infl', 'Çekirdek TÜFE', 'Gıda ve enerji hariç tüketici fiyatlarındaki artış. Merkez bankası kararları için en önemli enflasyon verisi.'],
+  [/\bcpi\b|consumer price/i, 'infl', 'Tüketici fiyat endeksi (TÜFE / enflasyon)', 'Halkın aldığı mal ve hizmetlerin fiyatı ne kadar arttı.'],
+  [/\bppi\b|producer price/i, 'infl', 'Üretici fiyat endeksi (ÜFE)', 'Üreticilerin maliyetlerindeki artış; ileride tüketici fiyatlarına yansıyabilir.'],
+  [/\bpce\b/i, 'infl', 'PCE fiyat endeksi', "Fed'in takip ettiği harcama bazlı enflasyon göstergesi."],
+  [/average hourly earnings|wage/i, 'infl', 'Ortalama saatlik ücretler', 'Maaş artışı; yüksekse enflasyon baskısı demek.'],
+  [/non-farm|nonfarm|\bnfp\b/i, 'grow', 'Tarım dışı istihdam (NFP)', "ABD'de bir ayda kaç yeni iş açıldı. Ayın ilk cuması gelir, en çok fiyat oynatan verilerden biri."],
+  [/unemployment claims|jobless claims/i, 'unemp', 'Haftalık işsizlik başvuruları', 'Bir haftada ilk kez işsizlik maaşına başvuran kişi sayısı.'],
+  [/unemployment rate|claimant count/i, 'unemp', 'İşsizlik oranı', 'Çalışmak isteyip iş bulamayanların oranı.'],
+  [/employment change|adp|jolts|job openings/i, 'grow', 'İstihdam / açık iş sayısı', 'İş piyasasının ne kadar güçlü olduğunu gösterir.'],
+  [/\bgdp\b/i, 'grow', 'Gayrisafi yurt içi hasıla (büyüme)', 'Ekonominin ne kadar büyüdüğü.'],
+  [/retail sales/i, 'grow', 'Perakende satışlar', 'Mağaza ve internetten yapılan alışveriş; halkın harcama gücü.'],
+  [/pmi|ism/i, 'grow', 'PMI (satın alma yöneticileri endeksi)', "Şirket yöneticilerine yapılan anket. 50'nin üstü büyüme, altı daralma demek."],
+  [/confidence|sentiment/i, 'grow', 'Güven endeksi', 'Tüketicilerin ya da şirketlerin ekonomiye ne kadar güvendiği.'],
+  [/durable goods|industrial production|manufacturing production|factory orders/i, 'grow', 'Sanayi / dayanıklı mal siparişleri', 'Fabrikaların ne kadar üretip sipariş aldığı.'],
+  [/building permits|housing starts|home sales|pending home/i, 'grow', 'Konut verileri', 'Ev satışları ve inşaatlar; ekonominin ve faizlerin etkisini gösterir.'],
+  [/crude oil inventories|natural gas storage/i, 'oil', 'Ham petrol stokları', 'ABD petrol stoklarındaki değişim. Stok beklentiden fazla artarsa petrol fiyatı genelde düşer.'],
+  [/trade balance|current account/i, 'trade', 'Dış ticaret dengesi', 'İhracat ile ithalat arasındaki fark.'],
+  [/federal funds rate|policy rate|official bank rate|main refinancing|cash rate|overnight rate|interest rate decision|rate decision/i, 'rate', 'Faiz kararı', 'Merkez bankasının politika faizini belirlemesi. Piyasayı en çok oynatan olay.'],
+  [/fomc|monetary policy|statement|press conference|minutes|speaks|testifies|assessment/i, 'talk', 'Merkez bankası açıklaması / konuşma', 'Rakam yok; önemli olan ton. Faiz yüksek kalacak sinyali (şahin) mi, indirim sinyali (güvercin) mi veriliyor?'],
+];
+const FF_BANK = { USD: 'Fed', EUR: 'Avrupa Merkez Bankası', GBP: 'İngiltere Merkez Bankası', JPY: 'Japonya Merkez Bankası', CHF: 'İsviçre Merkez Bankası',
+  AUD: 'Avustralya Merkez Bankası', CAD: 'Kanada Merkez Bankası', NZD: 'Yeni Zelanda Merkez Bankası', CNY: 'Çin Merkez Bankası' };
+function ffInfo(e) {
+  const c = e.c, bank = FF_BANK[c] || 'merkez bankası', usd = c === 'USD', cur = c || 'para birimi';
+  if (e.i === 'Holiday') return { name: 'Özel gün (tatil)', what: `${cur} tarafında bankalar kapalı.`, lines: ['İşlem hacmi düşük olur; fiyatlar ya çok sakin kalır ya da az işlemle beklenmedik oynar.'] };
+  const k = FF_KB.find(([re]) => re.test(e.t));
+  const per = /m\/m/i.test(e.t) ? ' (m/m: geçen aya göre)' : /y\/y/i.test(e.t) ? ' (y/y: geçen yılın aynı ayına göre)' : /q\/q/i.test(e.t) ? ' (q/q: önceki çeyreğe göre)' : '';
+  const gold = usd ? 'Altın genelde ters yönde hareket eder: dolar güçlenirse altın düşer.' : `Altına etkisi genelde sınırlı; asıl ${cur} ve o ülkenin borsası etkilenir.`;
+  if (!k) return { name: e.t + per, what: 'Bu veri için kısa açıklama yok.', lines: ['Genel kural: verinin beklentiden ne kadar farklı geldiği önemlidir; fark büyükse fiyat sert oynar.', gold] };
+  const [, type, name, what] = k;
+  const L = {
+    infl: [`Beklentiden yüksek: ${bank} faizi yüksek tutar ya da artırır → ${cur} güçlenir.${usd ? ' Altın ve ABD borsaları genelde düşer.' : ''}`, `Beklentiden düşük: faiz indirimi ihtimali artar → ${cur} zayıflar.${usd ? ' Altın genelde yükselir.' : ''}`],
+    grow: [`Beklentiden iyi: ekonomi güçlü → ${cur} güçlenir.${usd ? ' Altın genelde düşer; borsa çoğu zaman yükselir (ama faiz endişesi de doğurabilir).' : ''}`, `Beklentiden kötü: ${cur} zayıflar.${usd ? ' Altın genelde yükselir.' : ''}`],
+    unemp: [`Beklentiden yüksek (kötü): ${cur} zayıflar.${usd ? ' Altın genelde yükselir.' : ''}`, `Beklentiden düşük (iyi): ${cur} güçlenir.${usd ? ' Altın genelde düşer.' : ''}`],
+    rate: [`Faiz beklentiden yüksek ya da indirim yok: ${cur} güçlenir.${usd ? ' Altın ve borsalar genelde düşer.' : ''}`, `Faiz beklentiden düşük: ${cur} zayıflar.${usd ? ' Altın genelde yükselir.' : ''}`, 'Karar beklendiği gibiyse asıl hareket açıklamadaki tondan gelir.'],
+    talk: [`Şahin ton (enflasyonla mücadele, faiz yüksek kalacak): ${cur} güçlenir.${usd ? ' Altın düşer.' : ''}`, `Güvercin ton (faiz indirimi sinyali): ${cur} zayıflar.${usd ? ' Altın yükselir.' : ''}`],
+    oil: ['Stok beklentiden fazla artarsa petrol düşer; az artar ya da azalırsa petrol yükselir.', 'Kanada doları (CAD) petrolle birlikte hareket etme eğilimindedir.'],
+    trade: [`Fazla beklentiden büyükse ${cur} genelde güçlenir; etkisi çoğu zaman küçüktür.`],
+  }[type];
+  return { name: name + per, what, lines: type === 'oil' || type === 'trade' ? L : [...L, gold] };
+}
 function ffCard() {
   const f = ui.ffF || 'high', now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const list = ff.list.filter(e => f === 'hol' ? e.i === 'Holiday' : f === 'high' ? e.i === 'High' || e.i === 'Holiday' : e.i !== 'Low')
@@ -5839,17 +5885,22 @@ function ffCard() {
     const day = ymd(new Date(e.d)), [il, ic] = FF_IMP[e.i] || ['', '#8e8e93'];
     if (day !== last) { last = day; rows += `<div class="day"><span>${esc(dayHead(day))}</span></div>`; }
     const fp = [e.f && `Beklenti ${e.f}`, e.p && `Önceki ${e.p}`].filter(Boolean).join(' · ');
-    rows += `<div class="ff-row ${e.d < now ? 'past' : ''}"><span class="ff-time num">${e.i === 'Holiday' ? 'Gün boyu' : mktHM(e.d)}</span>
+    const key = e.c + e.d + e.t, open = ui.ffOpen === key, inf = open ? ffInfo(e) : null;
+    rows += `<div class="ff-row tap ${e.d < now ? 'past' : ''} ${open ? 'open' : ''}" data-action="ff-open" data-k="${esc(key)}" role="button" aria-expanded="${open}"><span class="ff-chev">›</span><span class="ff-time num">${e.i === 'Holiday' ? 'Gün boyu' : mktHM(e.d)}</span>
       <span class="ff-imp" style="background:${ic}" title="${il}"></span>
-      <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp ? `<div class="s num">${esc(fp)}</div>` : ''}</div></div>`;
+      <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp ? `<div class="s num">${esc(fp)}</div>` : ''}</div>
+      ${inf ? `<div class="ff-info"><b>${esc(inf.name)}</b><p>${esc(inf.what)}</p><ul>${inf.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
   }
   return `<div class="card"><div class="krow"><h2 style="flex:1;margin:0">Ekonomik takvim</h2><span class="muted" style="font-size:12px">Forex Factory</span></div>
     ${next ? `<div class="ff-next">Sıradaki önemli veri: <b>${FF_CUR[next.c] || ''} ${esc(next.t)}</b> · ${mktDay(next.d)}${mktHM(next.d)} (${mktLeft(next.d - now)} sonra)</div>` : ''}
     <div class="chips">${[['high', 'Önemli'], ['all', 'Önemli + orta'], ['hol', 'Özel günler']].map(([k, l]) => `<button class="chip pick ${f === k ? 'sel' : ''}" data-action="ff-f" data-v="${k}">${l}</button>`).join('')}</div>
     ${rows || `<div class="empty">${ff.list.length ? 'Bu hafta için kalan kayıt yok.' : ffBusy ? 'Takvim alınıyor…' : esc(ffErr || 'Takvim alınamadı')}</div>`}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir.${ff.at ? ` Son güncelleme ${mktHM(ff.at)}.` : ''}</p></div>`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir. Bir satıra dokununca verinin ne olduğu ve neyi etkilediği açılır; bunlar genel eğilimlerdir, her seferinde böyle olmayabilir.${ff.at ? ` Son güncelleme ${mktHM(ff.at)}.` : ''}</p></div>`;
 }
-document.addEventListener('click', e => { const el = e.target.closest('[data-action="ff-f"]'); if (el) { ui.ffF = el.dataset.v; render(); } });
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action="ff-f"]'); if (el) { ui.ffF = el.dataset.v; render(); return; }
+  const r = e.target.closest('[data-action="ff-open"]'); if (r) { ui.ffOpen = ui.ffOpen === r.dataset.k ? '' : r.dataset.k; const y = scrollY; render(); scrollTo(0, y); }
+});
 
 /* ---------- mesaj hazırla ----------
    Para çekme/yatırma bildirimini kopyalanacak metin olarak hazırlar (hesaplara karışmaz):
