@@ -707,18 +707,26 @@ function tr(s) {
   const k = core.replace(I18_NUM, x => (nums.push(x), '{' + (nums.length - 1) + '}'));
   if (!i18Out) i18Out = new Set(Object.values(I18));
   if (i18Out.has(k)) return s; // zaten çevrilmiş metin tekrar çevrilmesin
+  const num = t => t.replace(/\{(\d+)\}/g, (x, i) => nums[i] ?? x);
   let out = I18[k];
-  if (out === undefined) {
+  if (out !== undefined) out = num(out);
+  else {
     if (!i18Pat) i18Prep();
     for (const p of i18Pat) {
       if (!k.includes(p.lit)) continue;
       const r = p.re.exec(k); if (!r) continue;
-      const cap = {}; p.names.forEach((n, i) => { const c = r[i + 1]; cap[n] = I18[c] !== undefined ? I18[c] : c; });
-      out = p.v.replace(/\{(s\d+)\}/g, (x, n) => cap[n] ?? x); break;
+      // yuvaya düşen parça da (sayılarıyla) ayrıca çevrilir
+      const cap = {}; p.names.forEach((n, i) => { cap[n] = tr(num(r[i + 1])); });
+      out = num(p.v).replace(/\{(s\d+)\}/g, (x, n) => cap[n] ?? x); break;
+    }
+    // "a · b · c" gibi birleşik metinlerde her parça ayrı çevrilir
+    if (out === undefined && core.includes('·')) {
+      const parts = num(k).split(/(\s*·\s*)/), tp = parts.map((x, i) => i % 2 ? x : tr(x));
+      if (tp.some((x, i) => x !== parts[i])) out = tp.join('');
     }
   }
   if (out === undefined) return s;
-  return m[1] + out.replace(/\{(\d+)\}/g, (x, i) => nums[i] ?? x) + m[3];
+  return m[1] + out + m[3];
 }
 /* Ekrandaki metinleri ve placeholder/title/aria-label'ları çevirir. data-noi18n altındakiler (kişi adları, mesaj) dokunulmaz. */
 function i18Tree(root) {
