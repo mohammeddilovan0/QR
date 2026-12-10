@@ -5719,13 +5719,43 @@ const MKT_STOCK = [
   ['Irak (ISX)', '🇮🇶', 'Asia/Baghdad', [[600, 720]], [0, 1, 2, 3, 4]],
 ];
 const MKT_WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }, mktFmt = {};
+/* Borsa takvimi (tatiller, yarım günler, saat değişiklikleri): depodaki markets.json, her gün GitHub'da
+   exchange_calendars'tan güncellenir (.github/workflows/markets.yml). Uygulama 6 saatte bir çeker, son hâlini saklar;
+   takvim yoksa ya da tarih kapsamı dışındaysa yukarıdaki sabit saatler kullanılır. */
+const MKT_CODE = { 'New York (NYSE, Nasdaq)': 'XNYS', 'Londra (LSE)': 'XLON', 'Frankfurt (Xetra)': 'XETR', 'Tokyo (TSE)': 'XTKS',
+  'Hong Kong (HKEX)': 'XHKG', 'Şanghay (SSE)': 'XSHG', 'Sidney (ASX)': 'XASX' };
+const CAL_URL = 'https://raw.githubusercontent.com/mohammeddilovan0/QR/main/markets.json', MKT_KEY = KEY + '-markets';
+let mktCal = (() => { try { return JSON.parse(localStorage.getItem(MKT_KEY)); } catch (e) { return null; } })(), mktAt = 0, mktBusy = false;
+function mktLoad() {
+  if (mktBusy || Date.now() - mktAt < 6 * 3600e3) return;
+  mktBusy = true;
+  fetch(CAL_URL, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { if (j && j.ex) { mktCal = j; mktAt = Date.now(); try { localStorage.setItem(MKT_KEY, JSON.stringify(j)); } catch (e) {} if (ui.tab === 'saat') render(); } })
+    .catch(() => {}).finally(() => { mktBusy = false; });
+}
+/* Takvimden: o an açık mı (null: takvim bu tarihi kapsamıyor). */
+function mktCalOpen(code, t) {
+  const c = mktCal && mktCal.ex && mktCal.ex[code]; if (!c || !c.s.length) return null;
+  const m = Math.floor(t / 60e3);
+  if (m < c.s[0][0] - 1440 || ymd(new Date(t)) > c.until) return null;
+  return c.s.some(([o, cl, bs, be]) => m >= o && m < cl && !(bs && m >= bs && m < be));
+}
+const MKT_HOL_TR = { 'Christmas': 'Noel', "New Year's Day": 'Yılbaşı', "New Year's Eve": 'Yılbaşı arifesi', 'Christmas Eve': 'Noel arifesi',
+  'Good Friday': 'Kutsal Cuma', 'Easter Monday': 'Paskalya Pazartesisi', 'Thanksgiving': 'Şükran Günü', 'Independence Day': 'Bağımsızlık Günü',
+  'Boxing Day': 'Boxing Day', 'Labor Day': 'İşçi Bayramı', 'Memorial Day': 'Anma Günü' };
+/* Bugün (borsanın kendi günü) tatilse adı. */
+function mktHoliday(mk, t) {
+  const code = MKT_CODE[mk[0]], c = mktCal && mktCal.ex && mktCal.ex[code]; if (!c) return '';
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: mk[2] }).format(new Date(t)), n = c.hol[d];
+  return n ? (MKT_HOL_TR[n] || n.replace(/^Weekend /, '')) : '';
+}
 /* Verilen anda o saat dilimindeki hafta günü ve günün dakikası. */
 function mktWall(tz, t) {
   const f = mktFmt[tz] || (mktFmt[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   const o = {}; for (const x of f.formatToParts(new Date(t))) o[x.type] = x.value;
   return { wd: MKT_WD[o.weekday], m: (+o.hour % 24) * 60 + +o.minute };
 }
-const mktOpenAt = (mk, t) => { const w = mktWall(mk[2], t), days = mk[5] || [1, 2, 3, 4, 5]; return days.includes(w.wd) && mk[3].some(([a, b]) => w.m >= a && w.m < b); };
+const mktOpenAt = (mk, t) => { const k = MKT_CODE[mk[0]], c = k ? mktCalOpen(k, t) : null; if (c !== null) return c; const w = mktWall(mk[2], t), days = mk[5] || [1, 2, 3, 4, 5]; return days.includes(w.wd) && mk[3].some(([a, b]) => w.m >= a && w.m < b); };
 /* Durumun değişeceği ilk an (yarım saatlik adımlarla, en çok 4 gün ileri). */
 function mktNext(mk, now) {
   const open = mktOpenAt(mk, now), step = 30 * 60e3;
@@ -5748,12 +5778,13 @@ function mktRow(mk, now, bar) {
     : `<span class="muted">○ Kapalı</span> · ${n.at ? `${mktDay(n.at)}${mktHM(n.at)}'de açılır (${mktLeft(n.at - now)})` : ''}`;
   const today = mktToday(mk), nowM = new Date(now).getHours() * 60 + new Date(now).getMinutes();
   const hours = today.length ? today.map(([a, b]) => `${pad(Math.floor(a / 60))}:${pad(a % 60)}–${pad(Math.floor(b / 60) % 24)}:${pad(b % 60)}`).join(', ') : 'bugün kapalı';
+  const hol = mktHoliday(mk, now);
   return `<div class="mkt-row"><div class="mkt-top"><b>${mk[1]} ${esc(mk[0])}</b><small class="muted num">${hours}</small></div>
-    <div class="mkt-st">${st}</div>
+    <div class="mkt-st">${st}</div>${hol ? `<div class="mkt-st" style="color:var(--warn,#d97706)">Bugün tatil: ${esc(hol)}</div>` : ''}
     ${bar ? `<div class="mkt-bar">${today.map(([a, b]) => `<i style="left:${a / 14.4}%;width:${(b - a) / 14.4}%;background:${col}"></i>`).join('')}<b style="left:${nowM / 14.4}%"></b></div>` : ''}</div>`;
 }
 function vSaat() {
-  ui.lastMkt = 'saat';
+  ui.lastMkt = 'saat'; mktLoad();
   const now = Date.now(), open = MKT_FX.filter(mk => mktOpenAt(mk, now));
   const fxOpen = MKT_FX.some(mk => mktOpenAt(mk, now)), ny = mktOpenAt(MKT_FX[3], now), lo = mktOpenAt(MKT_FX[2], now);
   const head = !fxOpen ? '<b>Döviz ve altın piyasası kapalı</b><small class="muted">Hafta sonu işlem yok; Pazartesi sabahı Sidney ile açılır.</small>'
@@ -5766,7 +5797,9 @@ function vSaat() {
     <div class="mkt-axis num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
   </div>
   <div class="card"><h2>Borsalar</h2>${MKT_STOCK.map(mk => mktRow(mk, now, false)).join('')}</div>
-  <p class="muted" style="font-size:12px;margin:0 4px 14px">Saatler telefonunun saatine göre. Yaz/kış saati kendiliğinden hesaplanır; resmî tatiller hesaba katılmaz. Altın ve döviz 7/24 değil, hafta içi işlem görür.</p>`;
+  <p class="muted" style="font-size:12px;margin:0 4px 14px">Saatler telefonunun saatine göre; yaz/kış saati kendiliğinden hesaplanır. ${mktCal && mktCal.updated
+    ? `Borsaların tatilleri, yarım günleri ve saat değişiklikleri her gün kendiliğinden kontrol edilir (son değişiklik: ${esc(SHORTDATE.format(parse(mktCal.updated)))}).`
+    : 'Borsa takvimi internetten alınamadı; şimdilik tatiller hesaba katılmıyor.'} Irak borsasının (ISX) tatilleri takvimde yok. Altın ve döviz hafta içi işlem görür.</p>`;
 }
 setInterval(() => { if (ui.tab === 'saat' && !document.hidden && !document.querySelector('dialog[open]')) render(); }, 30e3);
 

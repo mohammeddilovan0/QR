@@ -1,0 +1,32 @@
+name: Borsa takvimi
+# Her gün borsa takvimini (tatiller, yarım günler, saat değişiklikleri) exchange_calendars'tan alıp markets.json'a yazar.
+# Uygulamanın Piyasa → Saatler ekranı bu dosyayı okur. Dosya yalnız takvim değiştiğinde kaydedilir.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: markets
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kütüphanenin en son sürümünü kur
+        run: pip install -U exchange_calendars
+      - name: Takvimi üret
+        run: python scripts/markets.py markets.json
+      - name: Değiştiyse kaydet
+        run: |
+          git add markets.json
+          if git diff --cached --quiet; then echo "Takvim değişmedi."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Borsa takvimi güncellendi"
+          git push
