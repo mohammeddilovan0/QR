@@ -5870,6 +5870,12 @@ function mktRow(mk, now, bar) {
     <div class="mkt-st">${st}</div>${hol ? `<div class="mkt-st" style="color:var(--warn,#d97706)">Bugün tatil: ${esc(hol)}</div>` : ''}
     ${bar ? `<div class="mkt-bar">${today.map(([a, b]) => `<i style="left:${a / 14.4}%;width:${(b - a) / 14.4}%;background:${col}"></i>`).join('')}<b style="left:${nowM / 14.4}%"></b></div>` : ''}</div>`;
 }
+/* Borsalar sırayla: önce açık olanlar (en erken kapanan üstte), sonra kapalılar (en erken açılan üstte). */
+function mktSorted(now) {
+  return MKT_STOCK.map(mk => ({ mk, n: mktNext(mk, now) }))
+    .sort((a, b) => (b.n.open - a.n.open) || ((a.n.at || Infinity) - (b.n.at || Infinity)))
+    .map(x => x.mk);
+}
 function vSaat() {
   ui.lastMkt = 'saat'; mktLoad(); ffLoad();
   const now = Date.now(), open = MKT_FX.filter(mk => mktOpenAt(mk, now));
@@ -5884,7 +5890,7 @@ function vSaat() {
     <div class="mkt-axis num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
   </div>
   ${ffCard()}
-  <div class="card"><h2>Borsalar</h2>${MKT_STOCK.map(mk => mktRow(mk, now, false)).join('')}</div>
+  <div class="card"><h2>Borsalar</h2>${mktSorted(now).map(mk => mktRow(mk, now, false)).join('')}</div>
   <p class="muted" style="font-size:12px;margin:0 4px 14px">Saatler telefonunun saatine göre; yaz/kış saati kendiliğinden hesaplanır. ${mktCal && mktCal.updated
     ? `Borsaların tatilleri, yarım günleri ve saat değişiklikleri her gün kendiliğinden kontrol edilir (son değişiklik: ${esc(SHORTDATE.format(parse(mktCal.updated)))}).`
     : 'Borsa takvimi internetten alınamadı; şimdilik tatiller hesaba katılmıyor.'} Irak borsasının (ISX) tatilleri takvimde yok. Altın ve döviz hafta içi işlem görür.</p>`;
