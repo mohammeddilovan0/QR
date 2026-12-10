@@ -193,6 +193,7 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .tx .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .a{font-weight:650;text-align:right;white-space:nowrap}
+.btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}
 .msgf label{display:block;margin-top:10px}.msgf .chips{margin-top:6px}
 .msgout{margin:0;padding:12px;border-radius:10px;background:var(--soft);font:600 17px/1.6 system-ui,sans-serif;white-space:pre-wrap;text-align:right}
 .fixr .a{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.fixr .a small{font-size:11px;font-weight:500}.fixr .a .btn{margin-top:4px}
@@ -5716,7 +5717,7 @@ function vMsg() {
   </div>
   <div class="card"><div class="muted" style="font-size:13px;margin-bottom:6px">Mesaj · tarih hep bugün</div>
     <div id="msgOut" class="msgout">${msgLines()}</div>
-    <div class="kbtns"><button class="btn primary" data-action="msg-copy">Kopyala</button>${navigator.share ? '<button class="btn" data-action="msg-share">Paylaş</button>' : ''}</div></div>
+    <div class="kbtns"><button class="btn wa" data-action="msg-wa">WhatsApp</button><button class="btn primary" data-action="msg-copy">Kopyala</button>${navigator.share ? '<button class="btn" data-action="msg-share">Paylaş</button>' : ''}</div></div>
   ${m.people.length || m.methods.length ? `<div class="card"><h2>Liste</h2>
     ${m.people.map(p => `<div class="list-row"><div class="m"><b>${esc(p.name)}</b>${p.num ? `<div class="muted num" style="font-size:12px">${esc(p.num)}</div>` : ''}</div>
       <button class="btn sm" data-action="msg-person-edit" data-v="${p.id}">Düzenle</button><button class="btn sm danger" data-action="msg-person-del" data-v="${p.id}">Sil</button></div>`).join('')}
@@ -5767,6 +5768,8 @@ document.addEventListener('click', e => {
       });
       return;
     }
+    // WhatsApp mesajı hazır yazılmış açılır; kime gönderileceği orada seçilir.
+    case 'msg-wa': { const t = encodeURIComponent(msgText()); location.href = NATIVE ? `whatsapp://send?text=${t}` : `https://wa.me/?text=${t}`; return; }
     case 'msg-share': navigator.share({ text: msgText() }).catch(() => {}); return;
     default: return;
   }
