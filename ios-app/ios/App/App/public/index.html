@@ -5697,14 +5697,14 @@ function remOzet() {
    Tarih hep bugün. Kişiler (ad + mesaja yazılacak numara) ve yöntemler (FIB, Superqi, كاش…) listeden seçilir; db.msg'de durur. */
 const MSG_KINDS = ['سحب', 'إيداع', 'تحويل'], MSG_CURS = [['دينار', 'Dinar'], ['دولار', 'Dolar']];
 const msgDb = () => db.msg;
-/* Elden (nakit) ödemede mesaja kişinin adı, FIB / Superqi gibi yöntemlerde numarası yazılır. */
+/* Numara yalnız FIB / Superqi gibi bir yöntem seçiliyken yazılır; elden (كاش) ya da yöntem seçilmemişse kişinin adı. */
 const msgCash = m => /كاش|نقد|cash|elden|nakit/i.test(m || '');
 function msgText() {
   const m = msgDb(), L = m.last, p = m.people.find(x => x.id === L.person), d = new Date();
   const amt = num(String(ui.msgAmt || '')) || 0;
   // Rakamla başlayan satırlara görünmez soldan-sağa işareti (LRM): Arapça yazışmada "750 486 6855" ve tarih ters dönmesin.
   const ltr = x => /^[\d+]/.test(x) ? '\u200E' + x : x;
-  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt ? `${fmtNum(amt, amt % 1 ? 2 : 0)} ${L.cur}` : '', p ? ltr(msgCash(L.method) ? p.name : (p.num || p.name)) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
+  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt ? `${fmtNum(amt, amt % 1 ? 2 : 0)} ${L.cur}` : '', p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
     .filter(Boolean).join('\n');
 }
 const msgChip = (act, v, label, on) => `<button type="button" class="chip pick ${on ? 'sel' : ''}" data-action="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -5726,7 +5726,7 @@ function vMsg() {
       <button class="btn sm" data-action="msg-person-edit" data-v="${p.id}">Düzenle</button><button class="btn sm danger" data-action="msg-person-del" data-v="${p.id}">Sil</button></div>`).join('')}
     ${m.methods.map(x => `<div class="list-row"><div class="m">${esc(x)}</div><button class="btn sm danger" data-action="msg-method-del" data-v="${esc(x)}">Sil</button></div>`).join('')}
     ${m.regions.map(x => `<div class="list-row"><div class="m">${esc(x)} <span class="muted" style="font-size:12px">· bölge</span></div><button class="btn sm danger" data-action="msg-region-del" data-v="${esc(x)}">Sil</button></div>`).join('')}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Elden (كاش) seçiliyse mesaja kişinin adı, FIB, Superqi gibi yöntemlerde numarası yazılır (numara yoksa adı).</p></div>` : ''}`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">FIB, Superqi gibi bir yöntem seçiliyse mesaja kişinin numarası, كاش seçiliyse ya da yöntem seçilmemişse adı yazılır.</p></div>` : ''}`;
 }
 const msgLines = () => msgText().split('\n').map(x => `<div dir="auto">${esc(x)}</div>`).join('');
 const msgRefresh = () => { const o = $('#msgOut'); if (o) o.innerHTML = msgLines(); };
