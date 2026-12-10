@@ -201,6 +201,10 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .mkt-bar{position:relative;height:8px;margin-top:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .mkt-bar i{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.85}.mkt-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .mkt-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.ff-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ff-row.past{opacity:.5}
+.ff-time{width:58px;flex:none;font-size:13px;color:var(--muted);padding-top:1px}.ff-imp{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px}
+.ff-row .m{flex:1;min-width:0}.ff-row .t{font-size:14px}.ff-row .s{font-size:12px;color:var(--muted)}
+.ff-next{font-size:13px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#e5484d 12%,transparent)}
 .btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}
 .msgf label{display:block;margin-top:10px}.msgf .chips{margin-top:6px}
 .msgout{margin:0;padding:12px;border-radius:10px;background:var(--soft);font:600 17px/1.6 system-ui,sans-serif;white-space:pre-wrap;text-align:right}
@@ -5784,7 +5788,7 @@ function mktRow(mk, now, bar) {
     ${bar ? `<div class="mkt-bar">${today.map(([a, b]) => `<i style="left:${a / 14.4}%;width:${(b - a) / 14.4}%;background:${col}"></i>`).join('')}<b style="left:${nowM / 14.4}%"></b></div>` : ''}</div>`;
 }
 function vSaat() {
-  ui.lastMkt = 'saat'; mktLoad();
+  ui.lastMkt = 'saat'; mktLoad(); ffLoad();
   const now = Date.now(), open = MKT_FX.filter(mk => mktOpenAt(mk, now));
   const fxOpen = MKT_FX.some(mk => mktOpenAt(mk, now)), ny = mktOpenAt(MKT_FX[3], now), lo = mktOpenAt(MKT_FX[2], now);
   const head = !fxOpen ? '<b>Döviz ve altın piyasası kapalı</b><small class="muted">Hafta sonu işlem yok; Pazartesi sabahı Sidney ile açılır.</small>'
@@ -5796,12 +5800,56 @@ function vSaat() {
     ${MKT_FX.map(mk => mktRow(mk, now, true)).join('')}
     <div class="mkt-axis num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
   </div>
+  ${ffCard()}
   <div class="card"><h2>Borsalar</h2>${MKT_STOCK.map(mk => mktRow(mk, now, false)).join('')}</div>
   <p class="muted" style="font-size:12px;margin:0 4px 14px">Saatler telefonunun saatine göre; yaz/kış saati kendiliğinden hesaplanır. ${mktCal && mktCal.updated
     ? `Borsaların tatilleri, yarım günleri ve saat değişiklikleri her gün kendiliğinden kontrol edilir (son değişiklik: ${esc(SHORTDATE.format(parse(mktCal.updated)))}).`
     : 'Borsa takvimi internetten alınamadı; şimdilik tatiller hesaba katılmıyor.'} Irak borsasının (ISX) tatilleri takvimde yok. Altın ve döviz hafta içi işlem görür.</p>`;
 }
 setInterval(() => { if (ui.tab === 'saat' && !document.hidden && !document.querySelector('dialog[open]')) render(); }, 30e3);
+
+/* ---------- ekonomik takvim (Forex Factory) ----------
+   Forex Factory'nin herkese açık haftalık takvimi: faiz kararı, enflasyon, istihdam gibi veriler ve bankaların kapalı
+   olduğu özel günler (impact "Holiday"). Saatte bir çekilir, son hâli saklanır; iPhone'da yerel istekle (CORS yok). */
+const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', FF_KEY = KEY + '-ff';
+const FF_IMP = { High: ['Yüksek', '#e5484d', 3], Medium: ['Orta', '#e8a33d', 2], Low: ['Düşük', '#d6b656', 1], Holiday: ['Tatil', '#8e8e93', 0] };
+const FF_CUR = { USD: '🇺🇸', EUR: '🇪🇺', GBP: '🇬🇧', JPY: '🇯🇵', CNY: '🇨🇳', AUD: '🇦🇺', CAD: '🇨🇦', CHF: '🇨🇭', NZD: '🇳🇿' };
+let ff = (() => { try { return JSON.parse(localStorage.getItem(FF_KEY)) || { at: 0, list: [] }; } catch (e) { return { at: 0, list: [] }; } })(), ffBusy = false, ffErr = '';
+async function ffLoad(force) {
+  if (ffBusy || (!force && Date.now() - ff.at < 3600e3)) return;
+  ffBusy = true;
+  try {
+    let j;
+    if (NATIVE) { const r = await Capacitor.nativePromise('CapacitorHttp', 'request', { url: FF_URL, method: 'GET', headers: {} }); j = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; }
+    else j = await (await fetch(FF_URL, { cache: 'no-store' })).json();
+    if (!Array.isArray(j)) throw new Error('beklenmeyen cevap');
+    ff = { at: Date.now(), list: j.filter(e => e && e.title && e.date).map(e => ({ t: e.title, c: e.country || '', d: Date.parse(e.date), i: e.impact || '', f: e.forecast || '', p: e.previous || '' })) };
+    ffErr = ''; try { localStorage.setItem(FF_KEY, JSON.stringify(ff)); } catch (e) {}
+  } catch (e) { ffErr = 'Takvim alınamadı'; }
+  ffBusy = false;
+  if (ui.tab === 'saat') render();
+}
+function ffCard() {
+  const f = ui.ffF || 'high', now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const list = ff.list.filter(e => f === 'hol' ? e.i === 'Holiday' : f === 'high' ? e.i === 'High' || e.i === 'Holiday' : e.i !== 'Low')
+    .filter(e => e.d >= t0.getTime()).sort((a, b) => a.d - b.d);
+  const next = ff.list.filter(e => e.i === 'High' && e.d > now).sort((a, b) => a.d - b.d)[0];
+  let rows = '', last = '';
+  for (const e of list) {
+    const day = ymd(new Date(e.d)), [il, ic] = FF_IMP[e.i] || ['', '#8e8e93'];
+    if (day !== last) { last = day; rows += `<div class="day"><span>${esc(dayHead(day))}</span></div>`; }
+    const fp = [e.f && `Beklenti ${e.f}`, e.p && `Önceki ${e.p}`].filter(Boolean).join(' · ');
+    rows += `<div class="ff-row ${e.d < now ? 'past' : ''}"><span class="ff-time num">${e.i === 'Holiday' ? 'Gün boyu' : mktHM(e.d)}</span>
+      <span class="ff-imp" style="background:${ic}" title="${il}"></span>
+      <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp ? `<div class="s num">${esc(fp)}</div>` : ''}</div></div>`;
+  }
+  return `<div class="card"><div class="krow"><h2 style="flex:1;margin:0">Ekonomik takvim</h2><span class="muted" style="font-size:12px">Forex Factory</span></div>
+    ${next ? `<div class="ff-next">Sıradaki önemli veri: <b>${FF_CUR[next.c] || ''} ${esc(next.t)}</b> · ${mktDay(next.d)}${mktHM(next.d)} (${mktLeft(next.d - now)} sonra)</div>` : ''}
+    <div class="chips">${[['high', 'Önemli'], ['all', 'Önemli + orta'], ['hol', 'Özel günler']].map(([k, l]) => `<button class="chip pick ${f === k ? 'sel' : ''}" data-action="ff-f" data-v="${k}">${l}</button>`).join('')}</div>
+    ${rows || `<div class="empty">${ff.list.length ? 'Bu hafta için kalan kayıt yok.' : ffBusy ? 'Takvim alınıyor…' : esc(ffErr || 'Takvim alınamadı')}</div>`}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir.${ff.at ? ` Son güncelleme ${mktHM(ff.at)}.` : ''}</p></div>`;
+}
+document.addEventListener('click', e => { const el = e.target.closest('[data-action="ff-f"]'); if (el) { ui.ffF = el.dataset.v; render(); } });
 
 /* ---------- mesaj hazırla ----------
    Para çekme/yatırma bildirimini kopyalanacak metin olarak hazırlar (hesaplara karışmaz):
