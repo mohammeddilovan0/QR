@@ -1,8 +1,8 @@
 // Uygulama dosyalarını telefonda saklar ki internet yokken de açılsın.
 // İnternet varsa önce yeni sürümü dener (güncellemeler kendiliğinden gelir), yoksa saklananı açar.
 // Not: Verileriniz (işlemler, hesaplar) burada değil, uygulamanın kendi deposunda durur.
-const CACHE = 'kisisel-hesap-v36';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'kisisel-hesap-v37';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './i18n/en.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

@@ -4,10 +4,10 @@ name: iOS uygulaması
 # https://github.com/mohammeddilovan0/QR/releases/download/ios/KisiselHesap.ipa
 on:
   pull_request:
-    paths: ['ios-app/**', 'index.html', '.github/workflows/ios.yml']
+    paths: ['ios-app/**', 'index.html', 'i18n/**', '.github/workflows/ios.yml']
   push:
     branches: [main]
-    paths: ['ios-app/**', 'index.html', '.github/workflows/ios.yml']
+    paths: ['ios-app/**', 'index.html', 'i18n/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Web uygulamasının güncel hâlini pakete koy
-        run: cp index.html manifest.webmanifest icon-180.png icon-192.png icon-512.png ios-app/ios/App/App/public/
+        run: cp index.html manifest.webmanifest icon-180.png icon-192.png icon-512.png ios-app/ios/App/App/public/ && cp -R i18n ios-app/ios/App/App/public/
       - name: Derle (imzasız, iPhone)
         working-directory: ios-app/ios/App
         shell: bash -o pipefail {0}
