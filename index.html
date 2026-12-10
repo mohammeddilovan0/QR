@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kişisel Hesap</title>
+<script>
+/* Dil sözlüğü: Türkçe dışında bir dil seçiliyse i18n/<dil>.js (I18N.<dil> = {...}) ana koddan önce yüklenir.
+   Anahtar adı ana koddaki KEY + '-lang' ile aynı olmalı. */
+window.I18N = {};
+(function () { try { var l = localStorage.getItem('kisisel-hesap-v1-lang'); if (l && l !== 'tr' && /^[a-z]{2,3}$/.test(l)) document.write('<script src="i18n/' + l + '.js"><\/script>'); } catch (e) {} })();
+</script>
 <!-- iPhone ana ekran uygulaması -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -670,6 +676,67 @@ table.fuel .r{text-align:right}
 /* Varsayılan canlı kur köprüsü: yeni cihazda da kurlar hemen canlı gelir. */
 const DEF_BRIDGE = 'https://kur.mohammeddilovan0.workers.dev';
 const KEY = 'kisisel-hesap-v1';
+/* ---------- dil ----------
+   Uygulamanın kaynak dili Türkçe. Başka bir dil seçilince ekrana yazılan Türkçe metin, i18n/<dil>.js sözlüğünden
+   çevrilir: anahtar Türkçe metnin kendisi; metindeki sayılar {0},{1}…, koddaki ${...} yuvaları {s1},{s2}… olur.
+   Yeni dil eklemek için: i18n/xx.js (I18N.xx = { "Türkçe": "çeviri", ... }) dosyası + aşağıdaki LANGS'a bir satır.
+   Eksik çeviri Türkçe kalır; tarih ve sayı biçimleri LANGS'taki yerel ayara (LOC) göre. */
+const LANGS = [['tr', 'Türkçe', LOC], ['en', 'English', 'en-GB']]; // [kod, adı, Intl yerel ayarı, yön (isteğe bağlı 'rtl')]
+const LANG_KEY = 'kisisel-hesap-v1-lang';
+const LANG = (() => { try { const l = localStorage.getItem(LANG_KEY); return LANGS.some(x => x[0] === l) ? l : 'tr'; } catch (e) { return 'tr'; } })();
+const LOC = LANGS.find(x => x[0] === LANG)[2];
+const I18 = LANG === 'tr' ? null : (window.I18N || {})[LANG] || null;
+const I18_NUM = /\d[\d,.:]*/g;
+let i18Pat = null;
+/* Yuvalı ({s1}) anahtarlardan düzenli ifade kalıpları; uzun sabit kısmı olan önce denenir. */
+function i18Prep() {
+  i18Pat = [];
+  for (const k in I18) {
+    if (!/\{s\d+\}/.test(k)) continue;
+    const lit = k.split(/\{s\d+\}/).sort((a, b) => b.length - a.length)[0];
+    if (lit.replace(/\{\d+\}/g, '').trim().length < 3) continue;
+    const names = []; const re = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(s\d+)\}|\{(\d+)\}/g, (m, sn, n) => sn ? (names.push(sn), '(.+?)') : '\\{' + n + '\\}') + '$');
+    i18Pat.push({ lit, re, names, v: I18[k] });
+  }
+  i18Pat.sort((a, b) => b.lit.length - a.lit.length);
+}
+/* Türkçe bir metni seçili dile çevirir; bulunamazsa olduğu gibi döner. */
+function tr(s) {
+  if (!I18 || !s || !/[a-zA-ZçğıöşüÇĞİÖŞÜ]{2}/.test(s)) return s;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2].replace(/\s+/g, ' '), nums = [];
+  const k = core.replace(I18_NUM, x => (nums.push(x), '{' + (nums.length - 1) + '}'));
+  let out = I18[k];
+  if (out === undefined) {
+    if (!i18Pat) i18Prep();
+    for (const p of i18Pat) {
+      if (!k.includes(p.lit)) continue;
+      const r = p.re.exec(k); if (!r) continue;
+      const cap = {}; p.names.forEach((n, i) => { const c = r[i + 1]; cap[n] = I18[c] !== undefined ? I18[c] : c; });
+      out = p.v.replace(/\{(s\d+)\}/g, (x, n) => cap[n] ?? x); break;
+    }
+  }
+  if (out === undefined) return s;
+  return m[1] + out.replace(/\{(\d+)\}/g, (x, i) => nums[i] ?? x) + m[3];
+}
+/* Ekrandaki metinleri ve placeholder/title/aria-label'ları çevirir. data-noi18n altındakiler (kişi adları, mesaj) dokunulmaz. */
+function i18Tree(root) {
+  if (!I18 || !root) return;
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest('script,style,textarea,[data-noi18n]')) { const t = tr(root.nodeValue); if (t !== root.nodeValue) root.nodeValue = t; } return; }
+  if (root.nodeType !== 1 || root.closest('script,style,[data-noi18n]')) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest('script,style,textarea,[data-noi18n]') ? 2 : 1 });
+  let n; while ((n = w.nextNode())) { const t = tr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+  const els = root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')] : [];
+  for (const e of els) for (const a of ['placeholder', 'title', 'aria-label']) { const v = e.getAttribute && e.getAttribute(a); if (v) { const t = tr(v); if (t !== v) e.setAttribute(a, t); } }
+}
+if (I18) {
+  document.documentElement.lang = LANG;
+  const L = LANGS.find(x => x[0] === LANG); if (L[3]) document.documentElement.dir = L[3];
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') i18Tree(m.target); else m.addedNodes.forEach(i18Tree); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  for (const f of ['alert', 'confirm', 'prompt']) { const o = window[f].bind(window); window[f] = (msg, ...r) => o(tr(String(msg ?? '')), ...r); }
+  addEventListener('DOMContentLoaded', () => { i18Tree(document.body); document.title = tr(document.title); });
+}
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-lang-pick]')) { try { localStorage.setItem(LANG_KEY, e.target.value); } catch (_) {} location.reload(); } });
 /* iPhone uygulaması (Capacitor) içinde mi çalışıyor. */
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const PALETTE = ['#d9534f','#e8a33d','#3b82c4','#2e9e6b','#9b59b6','#e76f51','#14b8a6','#8d6e63','#64748b','#c2410c','#db2777','#65a30d'];
@@ -679,7 +746,7 @@ const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(3
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
 /* Gelirin ait olduğu ay (t.forMonth, "2026-11") → "Kasım 2026". */
-const MONYEAR = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
+const MONYEAR = new Intl.DateTimeFormat(LOC, { month: 'long', year: 'numeric' });
 const forMonthLabel = m => { const s = MONYEAR.format(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)); return s[0].toLocaleUpperCase('tr') + s.slice(1); };
 /* Özet, rapor ve işlem filtresinde işlemin sayıldığı gün. "Hangi ayın?" seçilmiş gelir o aya sayılır (ör. 1 Aralık'ta gelen
    Kasım maaşı Kasım'a): ay içinde geldiyse kendi günü, sonra geldiyse o ayın son günü, önce geldiyse ilk günü.
@@ -812,7 +879,7 @@ function loadSnap() {
   try { const s = JSON.parse(localStorage.getItem(SNAP)); return s && s.data && Array.isArray(s.data.tx) ? s : null; } catch (e) { return null; }
 }
 const snap = () => JSON.stringify(db);
-const fmtTs = ts => new Date(ts).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const fmtTs = ts => new Date(ts).toLocaleString(LOC, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { toast('Kaydedilemedi! Tarayıcı depolaması kapalı olabilir — Ayarlar’dan yedek alın.'); }
@@ -1102,11 +1169,11 @@ const FEE = '__fee';
 const feeCat = () => { const c = cat(db.settings.feeCat); return c && c.type === 'expense' ? c.id : ''; };
 
 /* ---------- dönemler ---------- */
-const MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
-const MSHORT = new Intl.DateTimeFormat('tr-TR', { month: 'short' });
-const DAYFMT = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const MONTH = new Intl.DateTimeFormat(LOC, { month: 'long', year: 'numeric' });
+const MSHORT = new Intl.DateTimeFormat(LOC, { month: 'short' });
+const DAYFMT = new Intl.DateTimeFormat(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 /* Liste gün başlığı: "Bugün", "Dün"; bu yılın günlerinde yıl yazılmaz ("25 Kasım Çarşamba"), eskilerde yazılır. */
-const DAYFMT_Y = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+const DAYFMT_Y = new Intl.DateTimeFormat(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
 function dayHead(date) {
   const t = today();
   if (date === t) return 'Bugün';
@@ -1403,7 +1470,7 @@ function fuelCard() {
 }
 
 /* Seçilen yılın 12 ayında harcanan, alt alta. Bir aya dokununca o ayın işlemleri açılır. */
-const MNAME = new Intl.DateTimeFormat('tr-TR', { month: 'long' });
+const MNAME = new Intl.DateTimeFormat(LOC, { month: 'long' });
 function monthList() {
   const D = disp(), t = today(), y = ui.monYear || +t.slice(0, 4);
   const rows = Array.from({ length: 12 }, (_, m) => {
@@ -2229,7 +2296,7 @@ function renderGold() {
   const city = goldRate();
   el.innerHTML = `
     <div class="num gold-px ${gold.dir}" style="font-size:22px;font-weight:700">1 ons = ${fmtNum(gold.usd, 2)} $ ${gold.dir === 'up' ? '▲' : gold.dir === 'down' ? '▼' : ''}</div>
-    <p class="muted" style="font-size:12px;margin:2px 0 10px">${gold.src === 'canlı' ? '<span style="color:#16a34a">●</span> Canlı (her işlemde)' : 'son güncelleme ' + new Date(gold.upd).toLocaleTimeString('tr-TR')}${gold.err ? ' · yenilenemedi: ' + esc(gold.err) : ''}</p>
+    <p class="muted" style="font-size:12px;margin:2px 0 10px">${gold.src === 'canlı' ? '<span style="color:#16a34a">●</span> Canlı (her işlemde)' : 'son güncelleme ' + new Date(gold.upd).toLocaleTimeString(LOC)}${gold.err ? ' · yenilenemedi: ' + esc(gold.err) : ''}</p>
     <p style="font-size:13px;margin:0 0 6px">${goldRateLine(city)}</p>
     <table><thead><tr><th>Ayar <small>($ / IQD)</small></th>${['1 gram', '1 miskal', '1 ons'].map(t => `<th style="text-align:right">${t}</th>`).join('')}</tr></thead><tbody>
     ${KARATS.map(k => `<tr><td><b>${k}</b></td>${[1, MISKAL, OZ].map(gr => {
@@ -2255,7 +2322,7 @@ function renderGoldCalc() {
 
 /* ---------- borç / alacak ---------- */
 /* Borç ve alacak hareketleri gerçek hesap bakiyelerine bağlıdır; gelir/gider istatistiğine dahil edilmez. */
-const SHORTDATE = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+const SHORTDATE = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: 'numeric' });
 const debtPaid = x => x.payments.reduce((s, p) => s + p.amount, 0);
 /* Sonradan eklenen tutarlar (x.adds): borç/alacağı büyütür; hesap seçilmediyse hiçbir bakiyeyi değiştirmez. */
 const debtAdded = x => (x.adds || []).reduce((s, a) => s + a.amount, 0);
@@ -2596,6 +2663,7 @@ function vSet() {
   <div class="card">
     <h2>Tercihler</h2>
     <div style="display:grid;gap:12px;max-width:360px">
+      <label>Dil / Language<select data-lang-pick>${LANGS.map(([k, n]) => `<option value="${k}" ${LANG === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label>Toplamları göster<select data-setting="display">
         <option value="IQD" ${disp() === 'IQD' ? 'selected' : ''}>Dinar (IQD)</option>
         <option value="USD" ${disp() === 'USD' ? 'selected' : ''}>Dolar (USD)</option></select></label>
@@ -3438,8 +3506,8 @@ function okxHold(fl) {
 }
 function okxFoot() {
   // Saat bugünse yalnız saat, değilse gün de yazılır (ör. "24 Kas 01:04").
-  const t = d => new Date(d).toDateString() === new Date().toDateString() ? new Date(d).toLocaleTimeString('tr-TR')
-    : new Date(d).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const t = d => new Date(d).toDateString() === new Date().toDateString() ? new Date(d).toLocaleTimeString(LOC)
+    : new Date(d).toLocaleString(LOC, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   if (okx.okAt && Date.now() - okx.okAt < 5e3) return `<span style="color:#16a34a">●</span> Canlı · ${t(okx.okAt)}`;
   // Bağlantı yokken kartta son bilinen değerler durur; ne zamandan oldukları yazılır, bağlantı gelince kendiliğinden canlıya döner.
   const last = okx.okAt || (okx.snap && okx.snap.at);
@@ -3504,7 +3572,7 @@ async function okxActLoad(force) {
 }
 function okxActWhen(ts, long) {
   const d = new Date(ts);
-  return d.toLocaleString('tr-TR', long ? { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }
+  return d.toLocaleString(LOC, long ? { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }
     : Object.assign({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}));
 }
 function okxActRow(x) {
@@ -3562,8 +3630,8 @@ const okxPct = v => `${v > 0 ? '+' : ''}${fmtNum(v * 100, 2)}%`;
 /* Grafik saatleri: bugünse yalnız saat; 30 günlükte eksen için yalnız gün. */
 function okxWhen(ts, tip) {
   const d = new Date(ts), today = d.toDateString() === new Date().toDateString();
-  if (today) return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-  return d.toLocaleString('tr-TR', !tip && okxChart && okxChart.per === '30d' ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (today) return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(LOC, !tip && okxChart && okxChart.per === '30d' ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 function okxCoinSheet(ccy) {
   if (!ccy) return;
@@ -4188,7 +4256,7 @@ function vTrash() {
     const day = DAYFMT.format(new Date(x.ts));
     if (day !== last) { if (last) html += '</div>'; html += `<div class="day"><span>${esc(day)}</span></div><div class="card" style="padding:4px 12px">`; last = day; }
     const [kname, icon, col] = TRASH_KIND[x.kind] || ['Kayıt', 'silinenler', '#999'];
-    const time = new Date(x.ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const time = new Date(x.ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
     html += swRow(`<div class="list-row trash"><span class="ic" style="background:${col}">${svg(icon)}</span>
       <div class="m"><b>${esc(x.label)}</b><div class="muted" style="font-size:12px">${esc(kname)} · ${time} silindi${x.sub ? ' · ' + esc(x.sub) : ''}</div></div>
       <button class="btn sm" data-action="trash-restore" data-id="${x.id}">Geri al</button></div>`, swBtn('Kalıcı sil', 'trash-del', x.id));
@@ -4359,7 +4427,7 @@ function syncTx(t) {
   for (const k in boxes) $(boxes[k]).classList.remove('auto');
   if (fx) {
     $('#toCur').textContent = b.currency;
-    $('#fxDate').textContent = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long' }).format(parse(date));
+    $('#fxDate').textContent = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'long' }).format(parse(date));
     const tgt = dlg.fxOrder[0];
     if (!dlg.rateTyped && tgt !== 'fxRate') f.fxRate.value = fmtIn(rate, 'rate');
     const key = n => n === 'fxRate' ? 'rate' : (n === 'amount' ? a.currency : b.currency).toLowerCase();
@@ -5082,7 +5150,11 @@ function paySheet(x, p, t) {
 const KALK = KEY + '-kalk';
 /* iPhone uygulaması (ios-app, Capacitor) içinde: hatırlatmalar telefonun yerel bildirimleriyle kurulur ve seçilen ses
    pakette (kalk-*.wav) olduğu için uygulama kapalıyken de o çalar. Köprü/Web Push gerekmez. (NATIVE en üstte tanımlı.) */
-const LN = (m, o) => Capacitor.nativePromise('LocalNotifications', m, o || {});
+const LN = (m, o) => {
+  // Seçili dilde bildirim: başlık/gövde çevrilir (kullanıcının yazdığı başlık sözlükte yoksa olduğu gibi kalır).
+  if (I18 && o && Array.isArray(o.notifications)) o = Object.assign({}, o, { notifications: o.notifications.map(x => Object.assign({}, x, { title: tr(x.title || ''), body: tr(x.body || '') })) });
+  return Capacitor.nativePromise('LocalNotifications', m, o || {});
+};
 const KALK_DEF = { on: false, every: 20, start: '09:00', end: '22:00', days: [0, 1, 2, 3, 4, 5, 6], sound: 'zil', pause: 0, sit: 5 };
 const KALK_EVERY = [15, 20, 25, 30, 45, 60];
 const KALK_SIT = [0, 2, 3, 5, 10, 15]; // kalk hatırlatmasından kaç dakika sonra "oturabilirsin" (0: kapalı)
@@ -5130,10 +5202,10 @@ function kalkNext(from = Date.now()) {
   for (let i = 1; i <= 8 * 1440; i++) if (kalkDue(a, t0 + i * 60e3)) return t0 + i * 60e3;
   return 0;
 }
-const hhmm = ts => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const hhmm = ts => new Date(ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
 function whenLabel(ts) {
   const d = daysBetween(today(), ymd(new Date(ts)));
-  return d === 0 ? hhmm(ts) : d === 1 ? `Yarın ${hhmm(ts)}` : new Date(ts).toLocaleDateString('tr-TR', { weekday: 'long' }) + ' ' + hhmm(ts);
+  return d === 0 ? hhmm(ts) : d === 1 ? `Yarın ${hhmm(ts)}` : new Date(ts).toLocaleDateString(LOC, { weekday: 'long' }) + ' ' + hhmm(ts);
 }
 
 /* Sesler: dosya yerine tarayıcıda üretilir (internetsiz de çalışır). iPhone ses çalmak için bir dokunuşla "uyandırılmalı". */
@@ -5480,7 +5552,7 @@ function imzaCard(urgentOnly) {
   if (urgentOnly && !urgent) return '';
   const d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
   const kalan = left <= 0 ? 'Süre doldu' : d ? `${d} gün ${h ? h + ' saat ' : ''}kaldı` : `${Math.max(1, h)} saat kaldı`;
-  const tarih = new Date(imzaBitis).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const tarih = new Date(imzaBitis).toLocaleString(LOC, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return `<div class="card" id="imzaCard" style="${urgent ? 'border-color:var(--exp)' : ''}">
     <div class="krow"><div style="flex:1"><b style="font-size:16px">Uygulama süresi</b>
       <div class="muted" style="font-size:13px">Son gün: ${esc(tarih)}${imzaElle ? ' (son yenilemeye göre)' : imzaTahmin ? ' (tahmini)' : ''}</div></div>
@@ -5526,8 +5598,8 @@ const REM_TILE_ICON = {
   tray: '<path d="M4 13l2.5-7h11l2.5 7v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
   flag: '<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
 };
-const REMDAY = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
-const REMWD = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
+const REMDAY = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short' });
+const REMWD = new Intl.DateTimeFormat(LOC, { weekday: 'long' });
 const remGet = id => db.reminders.find(r => r.id === id);
 /* [kimlik, ad, renk]; silinmiş listedeki hatırlatıcı Genel'de görünür. */
 const remLists = () => db.remLists.map(l => [l.id, l.name, l.color]);
@@ -5769,7 +5841,7 @@ function mktNext(mk, now) {
   return { open, at: 0 };
 }
 const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} gün ${h % 24} sa` : h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
-const mktHM = t => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const mktHM = t => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
 const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? 'yarın ' : REMWD.format(new Date(t)) + ' '; };
 /* Bugün (telefon saatiyle) açık olduğu aralıklar: [başlangıç, bitiş] dakika olarak; çubuk için. */
 function mktToday(mk) {
