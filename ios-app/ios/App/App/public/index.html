@@ -692,6 +692,7 @@ const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 
 /* ---------- veri ---------- */
 /* Hatırlatıcı listelerinin başlangıç hâli; kullanıcı ekler, yeniden adlandırır, siler (Genel silinmez). */
+const MSG_REGIONS = ['دهوك', 'أربيل', 'السليمانية', 'زاخو', 'الموصل', 'بغداد'];
 const REM_LIST_DEF = [['genel', 'Genel', '#8e8e93'], ['odeme', 'Ödemeler', '#30a46c'], ['is', 'İş', '#3b82c4'], ['ev', 'Ev', '#e8a33d'],
   ['saglik', 'Sağlık', '#e5484d'], ['alisveris', 'Alışveriş', '#9b59b6'], ['kisisel', 'Kişisel', '#14b8a6']].map(([id, name, color]) => ({ id, name, color }));
 function seed() {
@@ -717,7 +718,7 @@ function seed() {
     debts: [],
     reminders: [],
     fixed: [],
-    msg: { people: [], methods: ['FIB', 'Superqi', 'كاش'], last: { kind: 'سحب', cur: 'دينار', person: '', method: 'FIB' } },
+    msg: { people: [], methods: ['FIB', 'Superqi', 'كاش'], regions: MSG_REGIONS.slice(), last: { kind: 'سحب', cur: 'دينار', person: '', method: 'FIB', region: '' } },
     goals: [],
     remLists: JSON.parse(JSON.stringify(REM_LIST_DEF)),
     trash: [],
@@ -741,7 +742,8 @@ function norm(d) {
   if (!d.msg || typeof d.msg !== 'object') d.msg = {};
   if (!Array.isArray(d.msg.people)) d.msg.people = [];
   if (!Array.isArray(d.msg.methods)) d.msg.methods = ['FIB', 'Superqi', 'كاش'];
-  d.msg.last = Object.assign({ kind: 'سحب', cur: 'دينار', person: '', method: 'FIB' }, d.msg.last || {});
+  if (!Array.isArray(d.msg.regions)) d.msg.regions = MSG_REGIONS.slice();
+  d.msg.last = Object.assign({ kind: 'سحب', cur: 'دينار', person: '', method: 'FIB', region: '' }, d.msg.last || {});
   d.fixed = d.fixed.filter(x => x && x.id && typeof x.name === 'string' && +x.amount > 0);
   if (!Array.isArray(d.goals)) d.goals = [];
   d.goals = d.goals.filter(g => g && g.id && typeof g.name === 'string' && +g.target > 0).map(g => Object.assign(g, {
@@ -5702,7 +5704,7 @@ function msgText() {
   const amt = num(String(ui.msgAmt || '')) || 0;
   // Rakamla başlayan satırlara görünmez soldan-sağa işareti (LRM): Arapça yazışmada "750 486 6855" ve tarih ters dönmesin.
   const ltr = x => /^[\d+]/.test(x) ? '\u200E' + x : x;
-  return [L.kind, amt ? `${fmtNum(amt, amt % 1 ? 2 : 0)} ${L.cur}` : '', p ? ltr(msgCash(L.method) ? p.name : (p.num || p.name)) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
+  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt ? `${fmtNum(amt, amt % 1 ? 2 : 0)} ${L.cur}` : '', p ? ltr(msgCash(L.method) ? p.name : (p.num || p.name)) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
     .filter(Boolean).join('\n');
 }
 const msgChip = (act, v, label, on) => `<button type="button" class="chip pick ${on ? 'sel' : ''}" data-action="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -5710,6 +5712,7 @@ function vMsg() {
   const m = msgDb(), L = m.last;
   return `<div class="card msgf">
     <label>İşlem</label><div class="chips">${MSG_KINDS.map(k => msgChip('msg-kind', k, k, L.kind === k)).join('')}</div>
+    ${L.kind === 'تحويل' ? `<label>Nereye</label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>` : ''}
     <label>Tutar<input data-msg="amt" inputmode="decimal" autocomplete="off" placeholder="ör. 1,200,000" value="${esc(ui.msgAmt || '')}"></label>
     <div class="seg mseg" style="margin:8px 0 4px">${MSG_CURS.map(([v, l]) => `<button type="button" class="${L.cur === v ? 'on' : ''}" data-action="msg-cur" data-v="${v}">${l}</button>`).join('')}</div>
     <label>Kişi</label><div class="chips">${m.people.map(p => msgChip('msg-person', p.id, p.name, L.person === p.id)).join('')}<button type="button" class="chip pick" data-action="msg-person-new">+ Kişi ekle</button></div>
@@ -5722,6 +5725,7 @@ function vMsg() {
     ${m.people.map(p => `<div class="list-row"><div class="m"><b>${esc(p.name)}</b>${p.num ? `<div class="muted num" style="font-size:12px">${esc(p.num)}</div>` : ''}</div>
       <button class="btn sm" data-action="msg-person-edit" data-v="${p.id}">Düzenle</button><button class="btn sm danger" data-action="msg-person-del" data-v="${p.id}">Sil</button></div>`).join('')}
     ${m.methods.map(x => `<div class="list-row"><div class="m">${esc(x)}</div><button class="btn sm danger" data-action="msg-method-del" data-v="${esc(x)}">Sil</button></div>`).join('')}
+    ${m.regions.map(x => `<div class="list-row"><div class="m">${esc(x)} <span class="muted" style="font-size:12px">· bölge</span></div><button class="btn sm danger" data-action="msg-region-del" data-v="${esc(x)}">Sil</button></div>`).join('')}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Elden (كاش) seçiliyse mesaja kişinin adı, FIB, Superqi gibi yöntemlerde numarası yazılır (numara yoksa adı).</p></div>` : ''}`;
 }
 const msgLines = () => msgText().split('\n').map(x => `<div dir="auto">${esc(x)}</div>`).join('');
@@ -5730,7 +5734,8 @@ function msgPersonSheet(p) {
   openSheet(`<form data-form="msgp" class="dlg"${p ? ` data-id="${p.id}"` : ''}>${sheetNav(p ? 'Kişiyi düzenle' : 'Yeni kişi', p ? 'Kaydet' : 'Ekle')}
     <div class="sheet-body">
       <label>Ad<input name="name" required maxlength="40" autocomplete="off" placeholder="ör. Ahmed" value="${esc(p ? p.name : '')}"></label>
-      <label>Mesajda yazacak numara <span class="muted">(isteğe bağlı)</span><input name="num" maxlength="40" autocomplete="off" inputmode="tel" placeholder="ör. 750 486 6855" value="${esc(p ? p.num : '')}"></label>
+      <label>Mesajda yazacak numara <span class="muted">(isteğe bağlı)</span></label>
+      <div style="display:flex;gap:8px"><input name="num" maxlength="40" autocomplete="off" placeholder="ör. 750 486 6855" value="${esc(p ? p.num : '')}" style="flex:1;min-width:0"><button type="button" class="btn" data-action="msg-paste">Yapıştır</button></div>
     </div></form>`);
   if (!p) setTimeout(() => { const t = document.querySelector('[data-form="msgp"] [name=name]'); if (t) t.focus(); }, 60);
 }
@@ -5758,6 +5763,18 @@ document.addEventListener('click', e => {
     case 'msg-method-new': {
       const x = (prompt('Yöntem adı (ör. Zain Cash):') || '').trim().slice(0, 30);
       if (!x) return; if (!m.methods.includes(x)) m.methods.push(x); L.method = x; break;
+    }
+    case 'msg-region': L.region = L.region === v ? '' : v; break;
+    case 'msg-region-new': {
+      const x = (prompt('Bölge adı (ör. زاخو):') || '').trim().slice(0, 30);
+      if (!x) return; if (!m.regions.includes(x)) m.regions.push(x); L.region = x; break;
+    }
+    case 'msg-region-del': m.regions = m.regions.filter(x => x !== v); if (L.region === v) L.region = ''; break;
+    case 'msg-paste': {
+      const f = el.closest('form'), inp = f && f.elements.num;
+      if (!inp || !navigator.clipboard || !navigator.clipboard.readText) return toast('Yapıştırmak için kutuya basılı tut → Yapıştır');
+      navigator.clipboard.readText().then(t => { inp.value = (t || '').trim().slice(0, 40); inp.focus(); }, () => toast('Pano okunamadı; kutuya basılı tutup Yapıştır de'));
+      return;
     }
     case 'msg-method-del': m.methods = m.methods.filter(x => x !== v); if (L.method === v) L.method = ''; break;
     case 'msg-copy': {
