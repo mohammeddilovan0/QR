@@ -5992,18 +5992,19 @@ document.addEventListener('click', e => {
 
 /* ---------- mesaj hazırla ----------
    Para çekme/yatırma bildirimini kopyalanacak metin olarak hazırlar (hesaplara karışmaz):
-     سحب / 1,200,000 دينار / 750 486 6855 / FIB / 9-12-2026
+     سحب / 250 دولار / 1,200,000 دينار / 750 486 6855 / FIB / 9-12-2026 (dolar ve dinar ikisi de isteğe bağlı)
    Tarih hep bugün. Kişiler (ad + mesaja yazılacak numara) ve yöntemler (FIB, Superqi, كاش…) listeden seçilir; db.msg'de durur. */
-const MSG_KINDS = ['سحب', 'إيداع', 'تحويل'], MSG_CURS = [['دينار', 'Dinar'], ['دولار', 'Dolar']];
+const MSG_KINDS = ['سحب', 'إيداع', 'تحويل'];
 const msgDb = () => db.msg;
 /* Numara yalnız FIB / Superqi gibi bir yöntem seçiliyken yazılır; elden (كاش) ya da yöntem seçilmemişse kişinin adı. */
 const msgCash = m => /كاش|نقد|cash|elden|nakit/i.test(m || '');
 function msgText() {
   const m = msgDb(), L = m.last, p = m.people.find(x => x.id === L.person), d = new Date();
-  const amt = num(String(ui.msgAmt || '')) || 0;
+  // Dolar ve dinar birlikte olabilir: önce dolar satırı, sonra dinar satırı.
+  const amt = (v, cur) => { const n = num(String(v || '')) || 0; return n ? `${fmtNum(n, n % 1 ? 2 : 0)} ${cur}` : ''; };
   // Rakamla başlayan satırlara görünmez soldan-sağa işareti (LRM): Arapça yazışmada "750 486 6855" ve tarih ters dönmesin.
   const ltr = x => /^[\d+]/.test(x) ? '\u200E' + x : x;
-  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt ? `${fmtNum(amt, amt % 1 ? 2 : 0)} ${L.cur}` : '', p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
+  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt(ui.msgUsd, 'دولار'), amt(ui.msgIqd, 'دينار'), p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
     .filter(Boolean).join('\n');
 }
 const msgChip = (act, v, label, on) => `<button type="button" class="chip pick ${on ? 'sel' : ''}" data-action="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -6012,8 +6013,9 @@ function vMsg() {
   return `<div class="card msgf">
     <label>İşlem</label><div class="chips">${MSG_KINDS.map(k => msgChip('msg-kind', k, k, L.kind === k)).join('')}</div>
     ${L.kind === 'تحويل' ? `<label>Nereye</label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>` : ''}
-    <label>Tutar<input data-msg="amt" inputmode="decimal" autocomplete="off" placeholder="ör. 1,200,000" value="${esc(ui.msgAmt || '')}"></label>
-    <div class="seg mseg" style="margin:8px 0 4px">${MSG_CURS.map(([v, l]) => `<button type="button" class="${L.cur === v ? 'on' : ''}" data-action="msg-cur" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="grid two"><label>Dolar ($)<input data-msg="usd" inputmode="decimal" autocomplete="off" placeholder="ör. 250" value="${esc(ui.msgUsd || '')}"></label>
+      <label>Dinar (IQD)<input data-msg="iqd" inputmode="decimal" autocomplete="off" placeholder="ör. 1,200,000" value="${esc(ui.msgIqd || '')}"></label></div>
+    <p class="muted" style="font-size:12px;margin:2px 0 0">Birini ya da ikisini birden yazabilirsin.</p>
     <label>Kişi</label><div class="chips">${m.people.map(p => msgChip('msg-person', p.id, p.name, L.person === p.id)).join('')}<button type="button" class="chip pick" data-action="msg-person-new">+ Kişi ekle</button></div>
     <label>Nereden</label><div class="chips">${m.methods.map(x => msgChip('msg-method', x, x, L.method === x)).join('')}<button type="button" class="chip pick" data-action="msg-method-new">+ Ekle</button></div>
   </div>
@@ -6050,7 +6052,6 @@ document.addEventListener('click', e => {
   const m = msgDb(), L = m.last, v = el.dataset.v;
   switch (el.dataset.action) {
     case 'msg-kind': L.kind = v; break;
-    case 'msg-cur': L.cur = v; break;
     case 'msg-person': L.person = L.person === v ? '' : v; break;
     case 'msg-method': L.method = L.method === v ? '' : v; break;
     case 'msg-person-new': return msgPersonSheet(null);
@@ -6091,7 +6092,7 @@ document.addEventListener('click', e => {
   }
   save(); render();
 });
-document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.msg === 'amt') { ui.msgAmt = e.target.value; msgRefresh(); } });
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.msg; if (k === 'usd' || k === 'iqd') { ui[k === 'usd' ? 'msgUsd' : 'msgIqd'] = e.target.value; msgRefresh(); } });
 
 /* ---------- sabit giderler ----------
    Yalnız bilgi için ayrı bir liste (db.fixed): kira, internet, jeneratör, abonelikler… Hesap bakiyelerine, gelir-gider
