@@ -1448,5 +1448,7 @@ window.I18N.en = {
  "· {s1} dk sonra otur": "· sit in {s1} min",
  "· {s1} kalem": "· {s1} items",
  "· {s1}{s2} ({s3} sonra)": "· {s1}{s2} (in {s3})",
- "olur{s1}.": "is used{s1}."
+ "olur{s1}.": "is used{s1}.",
+ "Dolar ($)": "Dollar ($)",
+ "Birini ya da ikisini birden yazabilirsin.": "Fill in one or both."
 };
