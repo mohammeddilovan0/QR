@@ -1451,9 +1451,14 @@ window.I18N.en = {
  "olur{s1}.": "is used{s1}.",
  "Dolar ($)": "Dollar ($)",
  "Birini ya da ikisini birden yazabilirsin.": "Fill in one or both.",
- "sa": "h",
- "dk": "min",
  " (m/m: geçen aya göre)": " (m/m: vs. previous month)",
  " (y/y: geçen yılın aynı ayına göre)": " (y/y: vs. same month last year)",
- " (q/q: önceki çeyreğe göre)": " (q/q: vs. previous quarter)"
+ " (q/q: önceki çeyreğe göre)": " (q/q: vs. previous quarter)",
+ "Gerçekleşen {s1}": "Actual {s1}",
+ "Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir. Açıklanan değer (Gerçekleşen) veri yayımlandıktan birkaç dakika sonra biquote.io'dan gelir; yeşil: para birimi için beklentiden iyi, kırmızı: kötü. Bir satıra dokununca verinin ne olduğu ve neyi etkilediği açılır; bunlar genel eğilimlerdir, her seferinde böyle olmayabilir.": "This week's calendar, in your phone's time. Red: the data that moves prices most (e.g. US rate decision, jobs, inflation); gold and the dollar can move sharply at these times. The released value (Actual) comes from biquote.io a few minutes after publication; green: better than expected for the currency, red: worse. Tap a row to see what the data is and what it affects; these are general tendencies and may not hold every time.",
+ "Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir. Açıklanan değer (Gerçekleşen) veri yayımlandıktan birkaç dakika sonra biquote.io'dan gelir; yeşil: para birimi için beklentiden iyi, kırmızı: kötü. Bir satıra dokununca verinin ne olduğu ve neyi etkilediği açılır; bunlar genel eğilimlerdir, her seferinde böyle olmayabilir.{s1}": "This week's calendar, in your phone's time. Red: the biggest market movers (e.g. US rate decision, jobs, inflation); gold and the dollar can move sharply at these times. The released value (Actual) comes from biquote.io a few minutes after publication; green: better than expected for the currency, red: worse. Tap a row to see what the data is and what it affects; these are general tendencies and may not hold every time.{s1}",
+ "{0} sa {1} dk": "{0} h {1} min",
+ "{0} dk": "{0} min",
+ "{0} gün {1} sa": "{0} d {1} h",
+ "{s1} ({s2} sonra)": "{s1} (in {s2})"
 };

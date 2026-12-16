@@ -207,10 +207,11 @@ small.cu{font-size:.6em;font-weight:600;opacity:.7;margin-left:1px;letter-spacin
 .mkt-bar{position:relative;height:8px;margin-top:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .mkt-bar i{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.85}.mkt-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .mkt-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
-.ff-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ff-row.past{opacity:.5}
+.ff-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ff-row.past>:not(.m):not(.ff-info),.ff-row.past .m .t{opacity:.5}
 .ff-time{width:58px;flex:none;font-size:13px;color:var(--muted);padding-top:1px}.ff-imp{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px}
 .ff-row .m{flex:1;min-width:0}.ff-chev{width:10px;flex:none;color:var(--muted);transition:transform .15s;padding-top:1px}.ff-row.open .ff-chev{transform:rotate(90deg)}
 .ff-info{flex-basis:100%;margin-top:2px;padding:10px;border-radius:10px;background:var(--soft);font-size:13px}.ff-info p{margin:4px 0}.ff-info ul{margin:4px 0 0;padding-left:18px}.ff-info li{margin:3px 0}.ff-row .t{font-size:14px}.ff-row .s{font-size:12px;color:var(--muted)}
+.ff-act{font-weight:700;color:var(--ink)}.ff-act.up{color:#2e9e6b}.ff-act.dn{color:#e5484d}
 .ff-next{font-size:13px;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#e5484d 12%,transparent)}
 .btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}
 .msgf label{display:block;margin-top:10px}.msgf .chips{margin-top:6px}
@@ -5850,9 +5851,9 @@ function mktNext(mk, now) {
   for (let i = 0; i < 4 * 48; i++, t += step) if (mktOpenAt(mk, t) !== open) return { open, at: t };
   return { open, at: 0 };
 }
-const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60), g = tr('gün'), sa = tr('sa'), dk = tr('dk'); return h >= 24 ? `${Math.floor(h / 24)} ${g} ${h % 24} ${sa}` : h ? `${h} ${sa} ${m % 60} ${dk}` : `${m} ${dk}`; };
+const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} gün ${h % 24} sa` : h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
 const mktHM = t => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
-const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? tr('yarın') + ' ' : REMWD.format(new Date(t)) + ' '; };
+const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? 'yarın ' : REMWD.format(new Date(t)) + ' '; };
 /* Bugün (telefon saatiyle) açık olduğu aralıklar: [başlangıç, bitiş] dakika olarak; çubuk için. */
 function mktToday(mk) {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const out = []; let s = -1;
@@ -5877,7 +5878,7 @@ function mktSorted(now) {
     .map(x => x.mk);
 }
 function vSaat() {
-  ui.lastMkt = 'saat'; mktLoad(); ffLoad();
+  ui.lastMkt = 'saat'; mktLoad(); ffLoad(); bqLoad();
   const now = Date.now(), open = MKT_FX.filter(mk => mktOpenAt(mk, now));
   const fxOpen = MKT_FX.some(mk => mktOpenAt(mk, now)), ny = mktOpenAt(MKT_FX[3], now), lo = mktOpenAt(MKT_FX[2], now);
   const head = !fxOpen ? '<b>Döviz ve altın piyasası kapalı</b><small class="muted">Hafta sonu işlem yok; Pazartesi sabahı Sidney ile açılır.</small>'
@@ -5917,6 +5918,64 @@ async function ffLoad(force) {
   } catch (e) { ffErr = 'Takvim alınamadı'; }
   ffBusy = false;
   if (ui.tab === 'saat') render();
+}
+/* Gerçekleşen (actual) değerler: Forex Factory'nin akışında yok; biquote.io'nun anahtarsız takviminden alınır ve
+   Forex Factory satırlarıyla para birimi + saat (±1 dk) + ad benzerliğiyle eşleştirilir. Yalnız dün ve bugün çekilir;
+   saatler sekmesi açıkken, açıklanmış ama değeri henüz gelmemiş bir veri varsa 5 dakikada bir, yoksa saatte bir yenilenir. */
+const BQ_URL = 'https://biquote.io/api/calendar', BQ_KEY_LS = KEY + '-bq', BQ_CTRYS = 'US,EU,GB,JP,CH,AU,NZ,CA,CN,DE,FR,IT,ES';
+let bq = (() => { try { return JSON.parse(localStorage.getItem(BQ_KEY_LS)) || { at: 0, list: [] }; } catch (e) { return { at: 0, list: [] }; } })(), bqBusy = false;
+async function bqGet(url) {
+  if (NATIVE) { const r = await Capacitor.nativePromise('CapacitorHttp', 'request', { url, method: 'GET', headers: {} }); return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; }
+  return (await fetch(url, { cache: 'no-store' })).json();
+}
+/* Açıklanmış (son 30 saat), önemli ya da orta seviye ama gerçekleşeni henüz bulunmamış veri var mı. */
+const bqWaiting = now => ff.list.some(e => e.d <= now - 60e3 && e.d > now - 30 * 3600e3 && (e.i === 'High' || e.i === 'Medium') && (e.f || e.p) && !bqFind(e));
+async function bqLoad() {
+  const now = Date.now();
+  if (bqBusy || !ff.list.length || now - bq.at < (bqWaiting(now) ? 5 * 60e3 : 3600e3)) return;
+  bqBusy = true;
+  try {
+    const day = t => new Date(t).toISOString().slice(0, 10), q = `?from=${day(now - 864e5)}&to=${day(now + 864e5)}&countries=${BQ_CTRYS}&importance=`;
+    const parts = await Promise.all(['high', 'medium', 'low'].map(i => bqGet(BQ_URL + q + i)));
+    const list = parts.flatMap(p => Array.isArray(p) ? p : []).filter(b => b && b.actual != null && b.time)
+      .map(b => ({ n: b.name, c: b.currency, k: b.countryCode, d: Date.parse(b.time), a: b.actual }));
+    bq = { at: Date.now(), list }; bqCache = new Map(); try { localStorage.setItem(BQ_KEY_LS, JSON.stringify(bq)); } catch (e) {}
+    if (ui.tab === 'saat') render();
+  } catch (e) { bq.at = Date.now() - 4 * 60e3; } // hata: bir dakika sonra yeniden dene
+  bqBusy = false;
+}
+const BQ_SYN = [[/\by\/y\b/g, ' yoy '], [/\bm\/m\b/g, ' mom '], [/\bq\/q\b/g, ' qoq '], [/\bcpi\b/g, ' inflation rate '],
+  [/\bs&p global\b|\bhcog?\b|\bau jibun bank\b|\bcaixin\b|\bism\b/g, ' '], [/\bnfp\b|non-farm/g, ' nonfarm '], [/\bfomc\b/g, ' fed ']];
+const BQ_STOP = new Set(['the', 'of', 'and', 'change', 'index', 'rate', 'final', 'prelim', 'preliminary', 'flash', 'sa', 'nsa', 'n', 's', 'a']);
+const BQ_CTRY = { French: 'FR', German: 'DE', Italian: 'IT', Spanish: 'ES' }, BQ_MUST = ['yoy', 'mom', 'qoq', 'core'];
+const bqTok = s => { s = ' ' + s.toLowerCase() + ' '; for (const [re, r] of BQ_SYN) s = s.replace(re, r); return s.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !BQ_STOP.has(w)); };
+let bqCache = new Map();
+/* Forex Factory satırının biquote karşılığı (yoksa null). */
+function bqFind(e) {
+  const key = e.c + e.d + e.t; if (bqCache.has(key)) return bqCache.get(key);
+  const ctry = (Object.entries(BQ_CTRY).find(([k]) => e.t.startsWith(k + ' ')) || [])[1];
+  const a = bqTok(ctry ? e.t.replace(/^\S+ /, '') : e.t); let best = null, bs = 0;
+  for (const b of bq.list) {
+    if (b.c !== e.c || Math.abs(b.d - e.d) > 60e3 || (e.c === 'EUR' && (ctry || 'EU') !== b.k)) continue;
+    const t = bqTok(b.n);
+    if (BQ_MUST.some(k => a.includes(k) !== t.includes(k))) continue;
+    const s = a.filter(w => t.includes(w)).length / new Set([...a, ...t]).size;
+    if (s > bs) { bs = s; best = b; }
+  }
+  const r = bs >= 0.34 ? best : null; bqCache.set(key, r); return r;
+}
+/* Gerçekleşen değeri Forex Factory'nin yazımıyla (ondalık sayısı ve %, K, M, B eki) gösterir; beklentiyle karşılaştırır. */
+function bqActual(e) {
+  const b = bqFind(e); if (!b) return null;
+  const ref = e.f || e.p, m = /^(-?)([\d.]+)\s*([%KMBT]?)/i.exec(ref || ''), dec = m && m[2].includes('.') ? m[2].split('.')[1].length : 1;
+  let v = Number(b.a); const rv = m ? Number(m[2]) : 0;
+  while (m && rv && Math.abs(v) > Math.abs(rv) * 200 && Math.abs(v) >= 1000) v /= 1000; // ör. 152000 → 152 (K)
+  const txt = (v < 0 ? '-' : '') + Math.abs(v).toFixed(dec) + (m ? m[3] : '');
+  const f = /^(-?[\d.]+)/.exec(e.f || ''); let dir = 0;
+  if (f) { const fv = Number(f[1]), av = Number(txt.replace(/[^\d.-]/g, '')); dir = av > fv ? 1 : av < fv ? -1 : 0; }
+  if (/unemployment|jobless|claimant/i.test(e.t)) dir = -dir; // işsizlikte yüksek gelmesi kötü
+  if (/inventor|storage|stocks/i.test(e.t)) dir = 0; // stok verisinde yön para birimine göre net değil
+  return { txt, dir };
 }
 /* Takvim satırına dokununca açılan kısa açıklama: veri ne, beklentiden farklı gelirse genelde ne olur.
    Tür: infl (enflasyon), grow (büyüme/istihdam), unemp (işsizlik), rate (faiz kararı), talk (açıklama/konuşma), oil, trade. */
@@ -5972,18 +6031,19 @@ function ffCard() {
   for (const e of list) {
     const day = ymd(new Date(e.d)), [il, ic] = FF_IMP[e.i] || ['', '#8e8e93'];
     if (day !== last) { last = day; rows += `<div class="day"><span>${esc(dayHead(day))}</span></div>`; }
-    const fp = [e.f && `Beklenti ${e.f}`, e.p && `Önceki ${e.p}`].filter(Boolean).join(' · ');
+    const fp = [e.f && `Beklenti ${e.f}`, e.p && `Önceki ${e.p}`].filter(Boolean).join(' · '), ac = e.d <= now ? bqActual(e) : null;
+    const act = ac ? `<b class="ff-act ${ac.dir > 0 ? 'up' : ac.dir < 0 ? 'dn' : ''}">Gerçekleşen ${esc(ac.txt)}</b>${fp ? ' · ' : ''}` : '';
     const key = e.c + e.d + e.t, open = ui.ffOpen === key, inf = open ? ffInfo(e) : null;
     rows += `<div class="ff-row tap ${e.d < now ? 'past' : ''} ${open ? 'open' : ''}" data-action="ff-open" data-k="${esc(key)}" role="button" aria-expanded="${open}"><span class="ff-chev">›</span><span class="ff-time num">${e.i === 'Holiday' ? 'Gün boyu' : mktHM(e.d)}</span>
       <span class="ff-imp" style="background:${ic}" title="${il}"></span>
-      <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp ? `<div class="s num">${esc(fp)}</div>` : ''}</div>
+      <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp || act ? `<div class="s num">${act}${esc(fp)}</div>` : ''}</div>
       ${inf ? `<div class="ff-info"><b>${esc(inf.name)}</b><b>${esc(inf.per || '')}</b><p>${esc(inf.what)}</p><ul>${inf.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
   }
   return `<div class="card"><div class="krow"><h2 style="flex:1;margin:0">Ekonomik takvim</h2><span class="muted" style="font-size:12px">Forex Factory</span></div>
-    ${next ? `<div class="ff-next">Sıradaki önemli veri: <b>${FF_CUR[next.c] || ''} ${esc(next.t)}</b> · ${mktDay(next.d)}${mktHM(next.d)} (${mktLeft(next.d - now)} sonra)</div>` : ''}
+    ${next ? `<div class="ff-next">Sıradaki önemli veri: <b>${FF_CUR[next.c] || ''} ${esc(next.t)}</b> · <span>${mktDay(next.d)}</span>${mktHM(next.d)} (${mktLeft(next.d - now)} sonra)</div>` : ''}
     <div class="chips">${[['high', 'Önemli'], ['all', 'Önemli + orta'], ['hol', 'Özel günler']].map(([k, l]) => `<button class="chip pick ${f === k ? 'sel' : ''}" data-action="ff-f" data-v="${k}">${l}</button>`).join('')}</div>
     ${rows || `<div class="empty">${ff.list.length ? 'Bu hafta için kalan kayıt yok.' : ffBusy ? 'Takvim alınıyor…' : esc(ffErr || 'Takvim alınamadı')}</div>`}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir. Bir satıra dokununca verinin ne olduğu ve neyi etkilediği açılır; bunlar genel eğilimlerdir, her seferinde böyle olmayabilir.${ff.at ? ` Son güncelleme ${mktHM(ff.at)}.` : ''}</p></div>`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bu haftanın takvimi, saatler telefonunun saatiyle. Kırmızı: fiyatı en çok oynatan veriler (ör. ABD faiz kararı, istihdam, enflasyon); bu saatlerde altın ve dolar sert hareket edebilir. Açıklanan değer (Gerçekleşen) veri yayımlandıktan birkaç dakika sonra biquote.io'dan gelir; yeşil: para birimi için beklentiden iyi, kırmızı: kötü. Bir satıra dokununca verinin ne olduğu ve neyi etkilediği açılır; bunlar genel eğilimlerdir, her seferinde böyle olmayabilir.${ff.at ? ` Son güncelleme ${mktHM(ff.at)}.` : ''}</p></div>`;
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action="ff-f"]'); if (el) { ui.ffF = el.dataset.v; render(); return; }
