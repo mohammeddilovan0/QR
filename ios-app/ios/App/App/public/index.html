@@ -695,7 +695,7 @@ function i18Prep() {
     if (!/\{s\d+\}/.test(k)) continue;
     const lit = k.split(/\{s\d+\}/).sort((a, b) => b.length - a.length)[0];
     if (lit.replace(/\{\d+\}/g, '').trim().length < 3) continue;
-    const names = []; const re = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(s\d+)\}|\{(\d+)\}/g, (m, sn, n) => sn ? (names.push(sn), '(.+?)') : '\\{' + n + '\\}') + '$');
+    const names = []; const re = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(s\d+)\}|\{(\d+)\}/g, (m, sn, n) => sn ? (names.push(sn), '(.*?)') : '\\{' + n + '\\}') + '$');
     i18Pat.push({ lit, re, names, v: I18[k] });
   }
   i18Pat.sort((a, b) => b.lit.length - a.lit.length);
@@ -5850,9 +5850,9 @@ function mktNext(mk, now) {
   for (let i = 0; i < 4 * 48; i++, t += step) if (mktOpenAt(mk, t) !== open) return { open, at: t };
   return { open, at: 0 };
 }
-const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} gün ${h % 24} sa` : h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
+const mktLeft = ms => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60), g = tr('gün'), sa = tr('sa'), dk = tr('dk'); return h >= 24 ? `${Math.floor(h / 24)} ${g} ${h % 24} ${sa}` : h ? `${h} ${sa} ${m % 60} ${dk}` : `${m} ${dk}`; };
 const mktHM = t => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
-const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? 'yarın ' : REMWD.format(new Date(t)) + ' '; };
+const mktDay = t => { const d = daysBetween(today(), ymd(new Date(t))); return d === 0 ? '' : d === 1 ? tr('yarın') + ' ' : REMWD.format(new Date(t)) + ' '; };
 /* Bugün (telefon saatiyle) açık olduğu aralıklar: [başlangıç, bitiş] dakika olarak; çubuk için. */
 function mktToday(mk) {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const out = []; let s = -1;
@@ -5950,7 +5950,7 @@ function ffInfo(e) {
   const k = FF_KB.find(([re]) => re.test(e.t));
   const per = /m\/m/i.test(e.t) ? ' (m/m: geçen aya göre)' : /y\/y/i.test(e.t) ? ' (y/y: geçen yılın aynı ayına göre)' : /q\/q/i.test(e.t) ? ' (q/q: önceki çeyreğe göre)' : '';
   const gold = usd ? 'Altın genelde ters yönde hareket eder: dolar güçlenirse altın düşer.' : `Altına etkisi genelde sınırlı; asıl ${cur} ve o ülkenin borsası etkilenir.`;
-  if (!k) return { name: e.t + per, what: 'Bu veri için kısa açıklama yok.', lines: ['Genel kural: verinin beklentiden ne kadar farklı geldiği önemlidir; fark büyükse fiyat sert oynar.', gold] };
+  if (!k) return { name: e.t, per, what: 'Bu veri için kısa açıklama yok.', lines: ['Genel kural: verinin beklentiden ne kadar farklı geldiği önemlidir; fark büyükse fiyat sert oynar.', gold] };
   const [, type, name, what] = k;
   const L = {
     infl: [`Beklentiden yüksek: ${bank} faizi yüksek tutar ya da artırır → ${cur} güçlenir.${usd ? ' Altın ve ABD borsaları genelde düşer.' : ''}`, `Beklentiden düşük: faiz indirimi ihtimali artar → ${cur} zayıflar.${usd ? ' Altın genelde yükselir.' : ''}`],
@@ -5961,7 +5961,7 @@ function ffInfo(e) {
     oil: ['Stok beklentiden fazla artarsa petrol düşer; az artar ya da azalırsa petrol yükselir.', 'Kanada doları (CAD) petrolle birlikte hareket etme eğilimindedir.'],
     trade: [`Fazla beklentiden büyükse ${cur} genelde güçlenir; etkisi çoğu zaman küçüktür.`],
   }[type];
-  return { name: name + per, what, lines: type === 'oil' || type === 'trade' ? L : [...L, gold] };
+  return { name, per, what, lines: type === 'oil' || type === 'trade' ? L : [...L, gold] };
 }
 function ffCard() {
   const f = ui.ffF || 'high', now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
@@ -5977,7 +5977,7 @@ function ffCard() {
     rows += `<div class="ff-row tap ${e.d < now ? 'past' : ''} ${open ? 'open' : ''}" data-action="ff-open" data-k="${esc(key)}" role="button" aria-expanded="${open}"><span class="ff-chev">›</span><span class="ff-time num">${e.i === 'Holiday' ? 'Gün boyu' : mktHM(e.d)}</span>
       <span class="ff-imp" style="background:${ic}" title="${il}"></span>
       <div class="m"><div class="t">${FF_CUR[e.c] || ''} <b>${esc(e.c)}</b> ${esc(e.i === 'Holiday' ? 'Özel gün: ' + e.t : e.t)}</div>${fp ? `<div class="s num">${esc(fp)}</div>` : ''}</div>
-      ${inf ? `<div class="ff-info"><b>${esc(inf.name)}</b><p>${esc(inf.what)}</p><ul>${inf.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
+      ${inf ? `<div class="ff-info"><b>${esc(inf.name)}</b><b>${esc(inf.per || '')}</b><p>${esc(inf.what)}</p><ul>${inf.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
   }
   return `<div class="card"><div class="krow"><h2 style="flex:1;margin:0">Ekonomik takvim</h2><span class="muted" style="font-size:12px">Forex Factory</span></div>
     ${next ? `<div class="ff-next">Sıradaki önemli veri: <b>${FF_CUR[next.c] || ''} ${esc(next.t)}</b> · ${mktDay(next.d)}${mktHM(next.d)} (${mktLeft(next.d - now)} sonra)</div>` : ''}
