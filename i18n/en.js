@@ -1195,7 +1195,7 @@ window.I18N.en = {
  "(adet)": "(qty)",
  "(boşsa {s1})": "(if empty, {s1})",
  "(komisyon {s1} {s2})": "(fee {s1} {s2})",
- "(m/m: geçen aya göre)": "(m/m: vs. last month)",
+ "(m/m: geçen aya göre)": "(m/m: vs. previous month)",
  "(q/q: önceki çeyreğe göre)": "(q/q: vs. previous quarter)",
  "(son yenilemeye göre)": "(since last refresh)",
  "(son:": "(last:",
@@ -1450,5 +1450,10 @@ window.I18N.en = {
  "· {s1}{s2} ({s3} sonra)": "· {s1}{s2} (in {s3})",
  "olur{s1}.": "is used{s1}.",
  "Dolar ($)": "Dollar ($)",
- "Birini ya da ikisini birden yazabilirsin.": "Fill in one or both."
+ "Birini ya da ikisini birden yazabilirsin.": "Fill in one or both.",
+ "sa": "h",
+ "dk": "min",
+ " (m/m: geçen aya göre)": " (m/m: vs. previous month)",
+ " (y/y: geçen yılın aynı ayına göre)": " (y/y: vs. same month last year)",
+ " (q/q: önceki çeyreğe göre)": " (q/q: vs. previous quarter)"
 };
