@@ -4993,6 +4993,9 @@ document.addEventListener('submit', e => {
     if (!(fee >= 0)) { toast('Geçerli bir havale ücreti girin.'); return; }
     const note = (v.note || '').trim();
     t.note = note; p.note = note;
+    // Hesap değişikliği: yalnız aynı para birimindeki bir hesaba (tutar o para biriminde kayıtlı).
+    const na = acc(v.accountId), oa = acc(t.accountId);
+    if (na && na.id !== t.accountId && (!oa || na.currency === oa.currency)) { t.accountId = na.id; p.accountId = na.id; }
     if (fee) t.fee = fee; else delete t.fee;
     const fa = fee ? feeAccVal(v.feeAcc, t.accountId) : '';
     if (fa) t.feeAcc = fa; else delete t.feeAcc;
@@ -5139,10 +5142,11 @@ function paySheet(x, p, t) {
         ${line('Kişi', esc(x.person))}
         ${line(incoming ? 'Alınan' : 'Ödenen', fmt(t.amount, cur))}
         ${p.paid ? line(`${x.dir === 'lent' ? 'Alacaktan' : 'Borçtan'} düşen`, `${fmt(p.amount, x.currency)} <small class="muted">(1 $ = ${fmtNum(p.paid.rate)})</small>`) : ''}
-        ${line('Hesap', esc(accLabel(a)))}
         ${line('Tarih', esc(SHORTDATE.format(parse(t.date))))}
         ${line('Kalan', fmt(debtLeft(x), x.currency))}
       </div>
+      <label>${incoming ? 'Paranın girdiği hesap' : 'Paranın çıktığı hesap'}<select name="accountId">${accOptions(accOrdered().filter(y => y.currency === cur), t.accountId)}</select></label>
+      <p class="muted" style="font-size:12px;margin:-6px 0 0">Yalnız aynı para birimindeki (${esc(cur)}) hesaplar listelenir.</p>
       <label>Havale ücreti / komisyon<div class="amt"><input name="fee" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(fmtIn(t.fee || 0, 'any'))}"><span data-fee-cur>${esc(txCur(t))}</span></div></label>
       <label>Ücretin çıktığı hesap${feeAccSelect(t.feeAcc, a)}</label>
       <label>Not<input name="note" maxlength="100" autocomplete="off" placeholder="İsteğe bağlı" value="${esc(t.note || '')}"></label>
@@ -6064,7 +6068,7 @@ function msgText() {
   const amt = (v, cur) => { const n = num(String(v || '')) || 0; return n ? `${fmtNum(n, n % 1 ? 2 : 0)} ${cur}` : ''; };
   // Rakamla başlayan satırlara görünmez soldan-sağa işareti (LRM): Arapça yazışmada "750 486 6855" ve tarih ters dönmesin.
   const ltr = x => /^[\d+]/.test(x) ? '\u200E' + x : x;
-  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt(ui.msgUsd, 'دولار'), amt(ui.msgIqd, 'دينار'), p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
+  return [L.kind, L.region, amt(ui.msgUsd, 'دولار'), amt(ui.msgIqd, 'دينار'), p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
     .filter(Boolean).join('\n');
 }
 const msgChip = (act, v, label, on) => `<button type="button" class="chip pick ${on ? 'sel' : ''}" data-action="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -6072,7 +6076,7 @@ function vMsg() {
   const m = msgDb(), L = m.last;
   return `<div class="card msgf">
     <label>İşlem</label><div class="chips">${MSG_KINDS.map(k => msgChip('msg-kind', k, k, L.kind === k)).join('')}</div>
-    ${L.kind === 'تحويل' ? `<label>Nereye</label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>` : ''}
+    <label>Bölge <span class="muted">(isteğe bağlı)</span></label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>
     <div class="grid two"><label>Dolar ($)<input data-msg="usd" inputmode="decimal" autocomplete="off" placeholder="ör. 250" value="${esc(ui.msgUsd || '')}"></label>
       <label>Dinar (IQD)<input data-msg="iqd" inputmode="decimal" autocomplete="off" placeholder="ör. 1,200,000" value="${esc(ui.msgIqd || '')}"></label></div>
     <p class="muted" style="font-size:12px;margin:2px 0 0">Birini ya da ikisini birden yazabilirsin.</p>
