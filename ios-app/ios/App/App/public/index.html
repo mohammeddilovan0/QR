@@ -4993,6 +4993,9 @@ document.addEventListener('submit', e => {
     if (!(fee >= 0)) { toast('Geçerli bir havale ücreti girin.'); return; }
     const note = (v.note || '').trim();
     t.note = note; p.note = note;
+    // Hesap değişikliği: yalnız aynı para birimindeki bir hesaba (tutar o para biriminde kayıtlı).
+    const na = acc(v.accountId), oa = acc(t.accountId);
+    if (na && na.id !== t.accountId && (!oa || na.currency === oa.currency)) { t.accountId = na.id; p.accountId = na.id; }
     if (fee) t.fee = fee; else delete t.fee;
     const fa = fee ? feeAccVal(v.feeAcc, t.accountId) : '';
     if (fa) t.feeAcc = fa; else delete t.feeAcc;
@@ -5139,10 +5142,11 @@ function paySheet(x, p, t) {
         ${line('Kişi', esc(x.person))}
         ${line(incoming ? 'Alınan' : 'Ödenen', fmt(t.amount, cur))}
         ${p.paid ? line(`${x.dir === 'lent' ? 'Alacaktan' : 'Borçtan'} düşen`, `${fmt(p.amount, x.currency)} <small class="muted">(1 $ = ${fmtNum(p.paid.rate)})</small>`) : ''}
-        ${line('Hesap', esc(accLabel(a)))}
         ${line('Tarih', esc(SHORTDATE.format(parse(t.date))))}
         ${line('Kalan', fmt(debtLeft(x), x.currency))}
       </div>
+      <label>${incoming ? 'Paranın girdiği hesap' : 'Paranın çıktığı hesap'}<select name="accountId">${accOptions(accOrdered().filter(y => y.currency === cur), t.accountId)}</select></label>
+      <p class="muted" style="font-size:12px;margin:-6px 0 0">Yalnız aynı para birimindeki (${esc(cur)}) hesaplar listelenir.</p>
       <label>Havale ücreti / komisyon<div class="amt"><input name="fee" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(fmtIn(t.fee || 0, 'any'))}"><span data-fee-cur>${esc(txCur(t))}</span></div></label>
       <label>Ücretin çıktığı hesap${feeAccSelect(t.feeAcc, a)}</label>
       <label>Not<input name="note" maxlength="100" autocomplete="off" placeholder="İsteğe bağlı" value="${esc(t.note || '')}"></label>
