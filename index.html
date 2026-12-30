@@ -6064,7 +6064,7 @@ function msgText() {
   const amt = (v, cur) => { const n = num(String(v || '')) || 0; return n ? `${fmtNum(n, n % 1 ? 2 : 0)} ${cur}` : ''; };
   // Rakamla başlayan satırlara görünmez soldan-sağa işareti (LRM): Arapça yazışmada "750 486 6855" ve tarih ters dönmesin.
   const ltr = x => /^[\d+]/.test(x) ? '\u200E' + x : x;
-  return [L.kind, L.kind === 'تحويل' ? L.region : '', amt(ui.msgUsd, 'دولار'), amt(ui.msgIqd, 'دينار'), p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
+  return [L.kind, L.region, amt(ui.msgUsd, 'دولار'), amt(ui.msgIqd, 'دينار'), p ? ltr(L.method && !msgCash(L.method) ? (p.num || p.name) : p.name) : '', L.method, ltr(`${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`)]
     .filter(Boolean).join('\n');
 }
 const msgChip = (act, v, label, on) => `<button type="button" class="chip pick ${on ? 'sel' : ''}" data-action="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -6072,7 +6072,7 @@ function vMsg() {
   const m = msgDb(), L = m.last;
   return `<div class="card msgf">
     <label>İşlem</label><div class="chips">${MSG_KINDS.map(k => msgChip('msg-kind', k, k, L.kind === k)).join('')}</div>
-    ${L.kind === 'تحويل' ? `<label>Nereye</label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>` : ''}
+    <label>Bölge <span class="muted">(isteğe bağlı)</span></label><div class="chips">${m.regions.map(x => msgChip('msg-region', x, x, L.region === x)).join('')}<button type="button" class="chip pick" data-action="msg-region-new">+ Ekle</button></div>
     <div class="grid two"><label>Dolar ($)<input data-msg="usd" inputmode="decimal" autocomplete="off" placeholder="ör. 250" value="${esc(ui.msgUsd || '')}"></label>
       <label>Dinar (IQD)<input data-msg="iqd" inputmode="decimal" autocomplete="off" placeholder="ör. 1,200,000" value="${esc(ui.msgIqd || '')}"></label></div>
     <p class="muted" style="font-size:12px;margin:2px 0 0">Birini ya da ikisini birden yazabilirsin.</p>

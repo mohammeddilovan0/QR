@@ -1460,5 +1460,6 @@ window.I18N.en = {
  "{0} sa {1} dk": "{0} h {1} min",
  "{0} dk": "{0} min",
  "{0} gün {1} sa": "{0} d {1} h",
- "{s1} ({s2} sonra)": "{s1} (in {s2})"
+ "{s1} ({s2} sonra)": "{s1} (in {s2})",
+ "Bölge": "Region"
 };
