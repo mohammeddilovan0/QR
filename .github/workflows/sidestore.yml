@@ -1,0 +1,84 @@
+name: SideStore (giriş düzeltmesi)
+# Resmî SideStore kaynağını, SideStore ekibinden IntelRyzenYT'nin giriş düzeltmesiyle (SideSign PR #17: Apple -20970, -29004, 503)
+# derler. Başka değişiklik yok; iki kaynak da aşağıdaki commit'lere sabit. Resmî sürüm düzelince bu dosya silinebilir.
+#   https://github.com/SideStore/SideSign/pull/17
+# Çıktı imzasızdır; iloader ile kurulur: https://github.com/mohammeddilovan0/QR/releases/tag/sidestore
+on:
+  push:
+    branches: [claude/beautiful-wright-idj5vj]
+    paths: ['.github/workflows/sidestore.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SIDESTORE: a6cb0e7b5cbe8ab5feef2a357dc9a6bdd6ad5aa0
+  SIDESIGN_TABAN: 752d1ef602aa792a432ffa1e71646dc1ecf7363c
+  SIDESIGN_FIX: 1329dacc25dd49aeb37523c4befe3f1e9ca2cce8
+jobs:
+  derle:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: SideStore/SideStore
+          ref: ${{ env.SIDESTORE }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Giriş düzeltmesini koy (yalnız PR 17)
+        run: |
+          cd Dependencies/SideSign
+          test "$(git rev-parse HEAD)" = "$SIDESIGN_TABAN"
+          git fetch -q origin pull/17/head
+          git checkout -q "$SIDESIGN_FIX"
+          test "$(git rev-parse HEAD~1)" = "$SIDESIGN_TABAN"
+          git diff --stat "$SIDESIGN_TABAN" HEAD
+      - run: brew install ldid xcbeautify
+      - name: Xcode 27.2
+        run: |
+          ls -d /Applications/Xcode*
+          X=$(ls -d /Applications/Xcode*27.2*.app | head -1)
+          sudo xcode-select -s "$X" && xcodebuild -version
+      - name: Derle
+        run: python3 scripts/ci/workflow.py build
+      - name: Düzeltme pakette mi
+        run: |
+          rm -rf kontrol && mkdir kontrol && unzip -q SideStore.ipa -d kontrol
+          A=kontrol/Payload/SideStore.app
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print CFBundleShortVersionString' $A/Info.plist
+          for s in com.apple.dt.Xcode C02000000000 'Mac OS X;27.2;26B123'; do
+            grep -rqaF "$s" $A || { echo "pakette yok: $s"; exit 1; }; echo "var: $s"
+          done
+          shasum -a 256 SideStore.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideStore
+          path: SideStore.ipa
+          if-no-files-found: error
+  yayinla:
+    needs: derle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SideStore
+      - name: İndirme bağlantısı
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "Kişisel kullanım için resmî olmayan derleme; SideStore ekibinin yayını değildir."
+            echo
+            echo "- Kaynak: https://github.com/SideStore/SideStore/tree/$SIDESTORE"
+            echo "- Tek değişiklik: https://github.com/SideStore/SideSign/pull/17 ($SIDESIGN_FIX)"
+            echo "- Derleme tarifi: .github/workflows/sidestore.yml"
+            echo "- Lisans: SideStore'un lisansı (AGPL-3.0)"
+            echo "- SHA-256: $(sha256sum SideStore.ipa | cut -d' ' -f1)"
+          } > not.md
+          gh release view sidestore >/dev/null 2>&1 \
+            && gh release edit sidestore --notes-file not.md \
+            || gh release create sidestore --prerelease --latest=false --title "SideStore (giriş düzeltmesi, resmî değil)" --notes-file not.md
+          gh release upload sidestore SideStore.ipa --clobber
